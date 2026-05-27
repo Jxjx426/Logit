@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:endless/models/transaction.dart';
-import 'package:endless/database/database_helper.dart';
+import 'package:logit/models/transaction.dart';
+import 'package:logit/database/database_helper.dart';
 
 class FinanceScreen extends StatefulWidget {
   const FinanceScreen({super.key});

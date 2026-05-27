@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:endless/models/run_log.dart';
-import 'package:endless/database/database_helper.dart';
+import 'package:logit/models/run_log.dart';
+import 'package:logit/database/database_helper.dart';
 
 class RunningScreen extends StatefulWidget {
   const RunningScreen({super.key});

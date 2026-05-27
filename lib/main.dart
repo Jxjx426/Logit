@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:endless/screens/finance_screen.dart';
-import 'package:endless/screens/running_screen.dart';
+import 'package:logit/screens/finance_screen.dart';
+import 'package:logit/screens/running_screen.dart';
 
 void main() {
-  runApp(const EndlessApp());
+  runApp(const LogitApp());
 }
 
-class EndlessApp extends StatelessWidget {
-  const EndlessApp({super.key});
+class LogitApp extends StatelessWidget {
+  const LogitApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Endless',
+      title: 'Logit',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: const Color(0xFF0F0F0F),

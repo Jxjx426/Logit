@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart' hide Transaction;
 import 'package:path/path.dart';
-import 'package:endless/models/transaction.dart';
-import 'package:endless/models/run_log.dart';
+import 'package:logit/models/transaction.dart';
+import 'package:logit/models/run_log.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
