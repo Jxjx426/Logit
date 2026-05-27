@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:logit/screens/finance_screen.dart';
 import 'package:logit/screens/running_screen.dart';
 
@@ -15,27 +16,36 @@ class LogitApp extends StatelessWidget {
       title: 'Logit',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0F0F0F),
+        scaffoldBackgroundColor: const Color(0xFF0D0D1A),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0F0F0F),
+          backgroundColor: Color(0xFF0D0D1A),
           elevation: 0,
           centerTitle: true,
-        ),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF62FCD7),
-          secondary: Colors.orangeAccent,
-        ),
-        cardTheme: CardThemeData(
-          color: const Color(0xFF1E1E1E),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          titleTextStyle: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+            letterSpacing: 0.5,
           ),
         ),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFFB388FF),   // 星云紫
+          secondary: Color(0xFF80DEEA), // 极光青
+           surface: Color(0xFF1A1A2E),
+        ),
+        cardTheme: CardThemeData(
+          color: const Color(0xFF1A1A2E),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          elevation: 0,
+        ),
         bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          backgroundColor: Color(0xFF121212),
-          selectedItemColor: Color(0xFF62FCD7),
-          unselectedItemColor: Colors.grey,
+          backgroundColor: Color(0xFF12122A),
+          selectedItemColor: Color(0xFFB388FF),
+          unselectedItemColor: Color(0xFF5A5A8A),
           type: BottomNavigationBarType.fixed,
+          elevation: 0,
         ),
       ),
       home: const MainScreen(),
@@ -60,24 +70,49 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 状态栏透明
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+    ));
+ 
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
         children: _screens,
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (i) => setState(() => _selectedIndex = i),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_balance_wallet_rounded),
-            label: 'Finance',
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF12122A),
+          border: Border(
+            top: BorderSide(
+              color: const Color(0xFFB388FF).withOpacity(0.15),
+              width: 1,
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.directions_run_rounded),
-            label: 'Running',
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: (i) => setState(() => _selectedIndex = i),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          selectedItemColor: const Color(0xFFB388FF),
+          unselectedItemColor: const Color(0xFF5A5A8A),
+          selectedLabelStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
           ),
-        ],
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet_rounded),
+              label: 'Finance',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.directions_run_rounded),
+              label: 'Running',
+            ),
+          ],
+        ),
       ),
     );
   }
