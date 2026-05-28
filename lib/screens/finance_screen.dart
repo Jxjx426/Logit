@@ -3,6 +3,18 @@ import 'package:intl/intl.dart';
 import 'package:logit/models/transaction.dart';
 import 'package:logit/database/database_helper.dart';
 
+// ================================
+// 宇宙主题色常量
+// ================================
+const kBg = Color(0xFF0D0D1A);
+const kCard = Color(0xFF1A1A2E);
+const kCard2 = Color(0xFF16213E);
+const kPurple = Color(0xFFB388FF);
+const kCyan = Color(0xFF80DEEA);
+const kPink = Color(0xFFF48FB1);
+const kGold = Color(0xFFFFD54F);
+const kBorder = Color(0xFF2A2A4A);
+
 class FinanceScreen extends StatefulWidget {
   const FinanceScreen({super.key});
 
@@ -63,10 +75,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   Color _categoryColor(ExpenseCategory cat) {
     switch (cat) {
-      case ExpenseCategory.FOOD: return Colors.orangeAccent;
-      case ExpenseCategory.TRANSPORT: return Colors.blueAccent;
-      case ExpenseCategory.SHOPPING: return Colors.pinkAccent;
-      case ExpenseCategory.OTHERS: return Colors.grey;
+      case ExpenseCategory.FOOD: return kGold;
+      case ExpenseCategory.TRANSPORT: return kCyan;
+      case ExpenseCategory.SHOPPING: return kPink;
+      case ExpenseCategory.OTHERS: return kPurple;
     }
   }
 
@@ -84,7 +96,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A1A1A),
+      backgroundColor: kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -123,186 +135,282 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final today = DateTime.now();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0F0F0F),
-        elevation: 0,
-        centerTitle: true,
-        title: const Text('Finance',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-      ),
+      backgroundColor: kBg,
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF62FCD7)))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
-              child: Column(
-                children: [
-                  /// 月份切换
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          onPressed: () => setState(() => _focusedMonth =
-                              DateTime(_focusedMonth.year, _focusedMonth.month - 1)),
-                          icon: const Icon(Icons.chevron_left_rounded,
-                              color: Colors.white, size: 28),
+          ? const Center(
+              child: CircularProgressIndicator(color: kPurple))
+          : CustomScrollView(
+              slivers: [
+                /// 渐变 AppBar
+                SliverAppBar(
+                  expandedHeight: 120,
+                  pinned: true,
+                  backgroundColor: kBg,
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xFF1A0533),
+                            Color(0xFF0D0D1A),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
                         ),
-                        Text(
-                          DateFormat('MMMM yyyy').format(_focusedMonth),
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        IconButton(
-                          onPressed: () => setState(() => _focusedMonth =
-                              DateTime(_focusedMonth.year, _focusedMonth.month + 1)),
-                          icon: const Icon(Icons.chevron_right_rounded,
-                              color: Colors.white, size: 28),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  /// 星期标题
-                  Row(
-                    children: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
-                        .map((d) => Expanded(
-                              child: Center(
-                                child: Text(d,
-                                    style: TextStyle(
-                                      color: (d == 'Sat' || d == 'Sun')
-                                          ? Colors.redAccent.shade100
-                                          : Colors.grey.shade500,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    )),
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                  const SizedBox(height: 8),
-
-                  /// 日历格子
-                  GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 7,
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 4,
-                      childAspectRatio: 0.72,
-                    ),
-                    itemCount: firstWeekday + days.length,
-                    itemBuilder: (context, index) {
-                      if (index < firstWeekday) return const SizedBox();
-                      final day = days[index - firstWeekday];
-                      final isToday = day.year == today.year &&
-                          day.month == today.month &&
-                          day.day == today.day;
-                      final isSelected = _selectedDay != null &&
-                          _selectedDay!.year == day.year &&
-                          _selectedDay!.month == day.month &&
-                          _selectedDay!.day == day.day;
-                      final total = _totalForDay(day);
-                      final hasData = total > 0;
-
-                      return GestureDetector(
-                        onTap: () => _showDayDetail(day),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFF62FCD7).withOpacity(0.2)
-                                : isToday
-                                    ? const Color(0xFF62FCD7).withOpacity(0.08)
-                                    : const Color(0xFF1E1E1E),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isToday
-                                  ? const Color(0xFF62FCD7)
-                                  : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
+                      ),
+                      child: SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                           child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${day.day}',
+                              const Text('💸  Finance',
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: isToday
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                    color: isToday
-                                        ? const Color(0xFF62FCD7)
-                                        : Colors.white,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
                                   )),
-                              if (hasData) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  'RM${total.toStringAsFixed(0)}',
+                              const SizedBox(height: 4),
+                              ShaderMask(
+                                shaderCallback: (bounds) =>
+                                    const LinearGradient(
+                                  colors: [kPurple, kCyan],
+                                ).createShader(bounds),
+                                child: Text(
+                                  'RM ${_monthTotal.toStringAsFixed(2)}  本月花销',
                                   style: const TextStyle(
-                                      fontSize: 9,
-                                      color: Colors.redAccent,
-                                      fontWeight: FontWeight.w600),
+                                    fontSize: 14,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                                const SizedBox(height: 2),
-                                Container(
-                                  width: 4, height: 4,
-                                  decoration: const BoxDecoration(
-                                      color: Colors.redAccent,
-                                      shape: BoxShape.circle),
-                                ),
-                              ],
+                              ),
                             ],
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
+                ),
+ 
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                    child: Column(
+                      children: [
+                        /// 月份切换
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _CosmicIconBtn(
+                              icon: Icons.chevron_left_rounded,
+                              onTap: () => setState(() => _focusedMonth =
+                                  DateTime(_focusedMonth.year,
+                                      _focusedMonth.month - 1)),
+                            ),
+                            Text(
+                              DateFormat('MMMM yyyy').format(_focusedMonth),
+                              style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white),
+                            ),
+                            _CosmicIconBtn(
+                              icon: Icons.chevron_right_rounded,
+                              onTap: () => setState(() => _focusedMonth =
+                                  DateTime(_focusedMonth.year,
+                                      _focusedMonth.month + 1)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+ 
+                        /// 星期标题
+                        Row(
+                          children: ['M','T','W','T','F','S','S']
+                              .asMap()
+                              .entries
+                              .map((e) => Expanded(
+                                    child: Center(
+                                      child: Text(e.value,
+                                          style: TextStyle(
+                                            color: (e.key >= 5)
+                                                ? kPink.withOpacity(0.7)
+                                                : const Color(0xFF5A5A8A),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          )),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
+                        const SizedBox(height: 8),
+ 
+                        /// 日历格子
+                        GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          shrinkWrap: true,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 7,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 4,
+                            childAspectRatio: 0.72,
+                          ),
+                          itemCount: firstWeekday + days.length,
+                          itemBuilder: (context, index) {
+                            if (index < firstWeekday) return const SizedBox();
+                            final day = days[index - firstWeekday];
+                            final isToday = day.year == today.year &&
+                                day.month == today.month &&
+                                day.day == today.day;
+                            final isSelected = _selectedDay != null &&
+                                _selectedDay!.day == day.day &&
+                                _selectedDay!.month == day.month;
+                            final total = _totalForDay(day);
+                            final hasData = total > 0;
+ 
+                            return GestureDetector(
+                              onTap: () => _showDayDetail(day),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                decoration: BoxDecoration(
+                                  gradient: isToday
+                                      ? const LinearGradient(
+                                          colors: [
+                                            Color(0xFF6A1B9A),
+                                            Color(0xFF4A148C)
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        )
+                                      : isSelected
+                                          ? LinearGradient(
+                                              colors: [
+                                                kPurple.withOpacity(0.3),
+                                                kCyan.withOpacity(0.1),
+                                              ],
+                                            )
+                                          : null,
+                                  color: (!isToday && !isSelected)
+                                      ? kCard
+                                      : null,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isToday
+                                        ? kPurple
+                                        : hasData
+                                            ? kPurple.withOpacity(0.3)
+                                            : kBorder,
+                                    width: isToday ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text('${day.day}',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: isToday
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                          color: isToday
+                                              ? Colors.white
+                                              : Colors.white70,
+                                        )),
+                                    if (hasData) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'RM${total.toStringAsFixed(0)}',
+                                        style: const TextStyle(
+                                            fontSize: 8,
+                                            color: kPink,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Container(
+                                        width: 4, height: 4,
+                                        decoration: const BoxDecoration(
+                                            color: kPink,
+                                            shape: BoxShape.circle),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+ 
+                        const SizedBox(height: 20),
 
                   const SizedBox(height: 24),
 
                   /// 本月总览
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E1E1E),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('本月总花销',
-                                style: TextStyle(color: Colors.grey, fontSize: 13)),
-                            const SizedBox(height: 6),
-                            Text(
-                              'RM ${_monthTotal.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF62FCD7),
-                              ),
+                        /// 本月总览卡
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF1A1A3E), Color(0xFF0F0F2A)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                          ],
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: kPurple.withOpacity(0.25)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('✨  本月总花销',
+                                      style: TextStyle(
+                                          color: Color(0xFF8888BB),
+                                          fontSize: 13)),
+                                  const SizedBox(height: 8),
+                                  ShaderMask(
+                                    shaderCallback: (bounds) =>
+                                        const LinearGradient(
+                                      colors: [kPurple, kCyan],
+                                    ).createShader(bounds),
+                                    child: Text(
+                                      'RM ${_monthTotal.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: kPurple.withOpacity(0.15),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                    Icons.account_balance_wallet_rounded,
+                                    color: kPurple, size: 28),
+                              ),
+                            ],
+                          ),
                         ),
-                        const Icon(Icons.account_balance_wallet_rounded,
-                            color: Color(0xFF62FCD7), size: 36),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
 }
-
+ 
 // ================================
 // 单日详情底部抽屉
 // ================================
@@ -315,7 +423,7 @@ class _DayDetailSheet extends StatefulWidget {
   final void Function(Transaction) onAdd;
   final void Function(Transaction) onEdit;
   final void Function(String) onDelete;
-
+ 
   const _DayDetailSheet({
     required this.day,
     required this.transactions,
@@ -326,21 +434,21 @@ class _DayDetailSheet extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
   });
-
+ 
   @override
   State<_DayDetailSheet> createState() => _DayDetailSheetState();
 }
-
+ 
 class _DayDetailSheetState extends State<_DayDetailSheet> {
   final _titleCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   ExpenseCategory _selectedCat = ExpenseCategory.FOOD;
   bool _showForm = false;
-  Transaction? _editingTx; // 正在编辑的记录
-
+  Transaction? _editingTx;
+ 
   double get _dayTotal =>
       widget.transactions.fold(0.0, (s, t) => s + t.amount);
-
+ 
   void _startEdit(Transaction t) {
     setState(() {
       _editingTx = t;
@@ -350,7 +458,7 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
       _showForm = true;
     });
   }
-
+ 
   void _resetForm() {
     setState(() {
       _editingTx = null;
@@ -360,12 +468,12 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
       _showForm = false;
     });
   }
-
+ 
   void _save() {
     final title = _titleCtrl.text.trim();
     final amount = double.tryParse(_amountCtrl.text.trim());
     if (title.isEmpty || amount == null) return;
-
+ 
     if (_editingTx != null) {
       widget.onEdit(Transaction(
         id: _editingTx!.id,
@@ -384,7 +492,7 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
       ));
     }
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
@@ -393,8 +501,8 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
       maxChildSize: 0.92,
       expand: false,
       builder: (context, scrollController) => Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Column(
           children: [
             /// 拖拽条
@@ -402,11 +510,11 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
               margin: const EdgeInsets.symmetric(vertical: 12),
               width: 40, height: 4,
               decoration: BoxDecoration(
-                  color: Colors.grey.shade700,
+                  color: kBorder,
                   borderRadius: BorderRadius.circular(10)),
             ),
-
-            /// 日期 + 总额 + 新增按钮
+ 
+            /// 日期 + 总额 + 按钮
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
               child: Row(
@@ -417,16 +525,21 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                     children: [
                       Text(
                         DateFormat('d MMMM yyyy, EEEE').format(widget.day),
-                        style: TextStyle(
-                            color: Colors.grey.shade400, fontSize: 13),
+                        style: const TextStyle(
+                            color: Color(0xFF8888BB), fontSize: 13),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        'RM ${_dayTotal.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF62FCD7),
+                      ShaderMask(
+                        shaderCallback: (b) => const LinearGradient(
+                          colors: [kPurple, kCyan],
+                        ).createShader(b),
+                        child: Text(
+                          'RM ${_dayTotal.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ],
@@ -443,20 +556,26 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF62FCD7).withOpacity(0.15),
+                        gradient: LinearGradient(
+                          colors: [
+                            kPurple.withOpacity(0.3),
+                            kCyan.withOpacity(0.15),
+                          ],
+                        ),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: kPurple.withOpacity(0.4)),
                       ),
                       child: Icon(
                         _showForm ? Icons.close_rounded : Icons.add_rounded,
-                        color: const Color(0xFF62FCD7), size: 22,
+                        color: kPurple, size: 22,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-
-            /// 新增/编辑表单
+ 
+            /// 表单
             AnimatedSize(
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeInOut,
@@ -466,8 +585,9 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF252525),
-                          borderRadius: BorderRadius.circular(16),
+                          color: kCard2,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: kBorder),
                         ),
                         child: Column(
                           children: [
@@ -477,43 +597,43 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                               child: Row(
                                 children: ExpenseCategory.values.map((cat) {
                                   final sel = _selectedCat == cat;
+                                  final color = widget.categoryColor(cat);
                                   return GestureDetector(
                                     onTap: () =>
                                         setState(() => _selectedCat = cat),
                                     child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 180),
+                                      duration:
+                                          const Duration(milliseconds: 180),
                                       margin: const EdgeInsets.only(right: 8),
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 14, vertical: 8),
                                       decoration: BoxDecoration(
                                         color: sel
-                                            ? widget.categoryColor(cat).withOpacity(0.2)
-                                            : const Color(0xFF1E1E1E),
-                                        borderRadius: BorderRadius.circular(20),
+                                            ? color.withOpacity(0.2)
+                                            : kCard,
+                                        borderRadius:
+                                            BorderRadius.circular(20),
                                         border: Border.all(
                                           color: sel
-                                              ? widget.categoryColor(cat)
+                                              ? color
                                               : Colors.transparent,
                                         ),
                                       ),
                                       child: Row(
                                         children: [
                                           Icon(widget.categoryIcon(cat),
-                                              color: widget.categoryColor(cat),
-                                              size: 16),
+                                              color: color, size: 16),
                                           const SizedBox(width: 6),
-                                          Text(
-                                            widget.categoryLabel(cat),
-                                            style: TextStyle(
-                                              color: sel
-                                                  ? widget.categoryColor(cat)
-                                                  : Colors.grey,
-                                              fontSize: 13,
-                                              fontWeight: sel
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                            ),
-                                          ),
+                                          Text(widget.categoryLabel(cat),
+                                              style: TextStyle(
+                                                color: sel
+                                                    ? color
+                                                    : const Color(0xFF8888BB),
+                                                fontSize: 13,
+                                                fontWeight: sel
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              )),
                                         ],
                                       ),
                                     ),
@@ -522,61 +642,42 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                               ),
                             ),
                             const SizedBox(height: 12),
-
-                            /// 项目名称
-                            TextField(
-                              controller: _titleCtrl,
-                              style: const TextStyle(color: Colors.white),
-                              decoration: InputDecoration(
-                                hintText: '项目名称',
-                                hintStyle: TextStyle(color: Colors.grey.shade600),
-                                filled: true,
-                                fillColor: const Color(0xFF1E1E1E),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: BorderSide.none,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                              ),
-                            ),
+                            _CosmicTextField(
+                                controller: _titleCtrl, hint: '项目名称'),
                             const SizedBox(height: 10),
-
-                            /// 金额
-                            TextField(
-                              controller: _amountCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              style: const TextStyle(color: Colors.white),
-                              decoration: InputDecoration(
-                                hintText: '金额 (RM)',
-                                hintStyle: TextStyle(color: Colors.grey.shade600),
-                                filled: true,
-                                fillColor: const Color(0xFF1E1E1E),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: BorderSide.none,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                              ),
-                            ),
+                            _CosmicTextField(
+                                controller: _amountCtrl,
+                                hint: '金额 (RM)',
+                                isNumber: true),
                             const SizedBox(height: 12),
-
-                            /// 保存按钮
                             SizedBox(
                               width: double.infinity,
                               height: 46,
-                              child: ElevatedButton(
-                                onPressed: _save,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF62FCD7),
-                                  foregroundColor: Colors.black,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF7B1FA2),
+                                      Color(0xFF4A148C)
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: Text(
-                                  _editingTx != null ? '更新' : '保存',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                child: ElevatedButton(
+                                  onPressed: _save,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
+                                  child: Text(
+                                    _editingTx != null ? '✨  更新' : '✨  保存',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white),
+                                  ),
                                 ),
                               ),
                             ),
@@ -586,9 +687,9 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                     )
                   : const SizedBox.shrink(),
             ),
-
-            const Divider(color: Color(0xFF2A2A2A), height: 1),
-
+ 
+            Divider(color: kBorder, height: 1),
+ 
             /// 交易列表
             Expanded(
               child: widget.transactions.isEmpty
@@ -596,16 +697,15 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.receipt_long_rounded,
-                              color: Colors.grey.shade700, size: 48),
+                          const Text('🌙', style: TextStyle(fontSize: 48)),
                           const SizedBox(height: 12),
-                          Text('今天还没有花销记录',
+                          const Text('今天还没有花销记录',
                               style: TextStyle(
-                                  color: Colors.grey.shade600, fontSize: 14)),
+                                  color: Color(0xFF8888BB), fontSize: 14)),
                           const SizedBox(height: 6),
-                          Text('点击右上角 + 添加',
+                          const Text('点击右上角 + 添加',
                               style: TextStyle(
-                                  color: Colors.grey.shade700, fontSize: 12)),
+                                  color: Color(0xFF5A5A8A), fontSize: 12)),
                         ],
                       ),
                     )
@@ -623,11 +723,11 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 20),
                             decoration: BoxDecoration(
-                              color: Colors.redAccent.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
+                              color: kPink.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Icon(Icons.delete_rounded,
-                                color: Colors.redAccent),
+                            child:
+                                const Icon(Icons.delete_rounded, color: kPink),
                           ),
                           onDismissed: (_) => widget.onDelete(t.id),
                           child: Container(
@@ -635,8 +735,9 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF252525),
-                              borderRadius: BorderRadius.circular(12),
+                              color: kCard2,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: kBorder),
                             ),
                             child: Row(
                               children: [
@@ -646,22 +747,25 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                                     color: color.withOpacity(0.15),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Icon(widget.categoryIcon(t.category),
+                                  child: Icon(
+                                      widget.categoryIcon(t.category),
                                       color: color, size: 18),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(t.title,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w600,
-                                              fontSize: 14)),
+                                              fontSize: 14,
+                                              color: Colors.white)),
                                       const SizedBox(height: 2),
                                       Text(widget.categoryLabel(t.category),
-                                          style: TextStyle(
-                                              color: Colors.grey.shade500,
+                                          style: const TextStyle(
+                                              color: Color(0xFF8888BB),
                                               fontSize: 12)),
                                     ],
                                   ),
@@ -669,17 +773,15 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                                 Text(
                                   '-RM ${t.amount.toStringAsFixed(2)}',
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: Colors.redAccent,
-                                  ),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: kPink),
                                 ),
-                                const SizedBox(width: 8),
-                                /// 编辑按钮
+                                const SizedBox(width: 10),
                                 GestureDetector(
                                   onTap: () => _startEdit(t),
                                   child: const Icon(Icons.edit_rounded,
-                                      color: Colors.grey, size: 18),
+                                      color: Color(0xFF5A5A8A), size: 18),
                                 ),
                               ],
                             ),
@@ -690,6 +792,70 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+ 
+// ================================
+// 共用小组件
+// ================================
+class _CosmicIconBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _CosmicIconBtn({required this.icon, required this.onTap});
+ 
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: kCard,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: kBorder),
+        ),
+        child: Icon(icon, color: kPurple, size: 22),
+      ),
+    );
+  }
+}
+ 
+class _CosmicTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final bool isNumber;
+  const _CosmicTextField(
+      {required this.controller, required this.hint, this.isNumber = false});
+ 
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: isNumber
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
+        filled: true,
+        fillColor: kCard,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: kBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: kBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: kPurple),
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
     );
   }
