@@ -1,4 +1,5 @@
-import 'package:sqflite/sqflite.dart' hide Transaction;
+import 'package:flutter/foundation.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
 import 'package:path/path.dart';
 import 'package:logit/models/transaction.dart';
 import 'package:logit/models/run_log.dart';
@@ -16,6 +17,15 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDB(String fileName) async {
+    // Windows / Linux / macOS 用 ffi
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, fileName);
     return await openDatabase(
@@ -66,13 +76,16 @@ class DatabaseHelper {
   Future<List<Transaction>> getAllTransactions() async {
     final db = await database;
     final maps = await db.query('transactions', orderBy: 'date DESC');
-    return maps.map((m) => Transaction(
-      id: m['id'] as String,
-      title: m['title'] as String,
-      category: ExpenseCategory.values.firstWhere((e) => e.name == m['category']),
-      amount: m['amount'] as double,
-      date: DateTime.parse(m['date'] as String),
-    )).toList();
+    return maps
+        .map((m) => Transaction(
+              id: m['id'] as String,
+              title: m['title'] as String,
+              category: ExpenseCategory.values
+                  .firstWhere((e) => e.name == m['category']),
+              amount: m['amount'] as double,
+              date: DateTime.parse(m['date'] as String),
+            ))
+        .toList();
   }
 
   Future<void> updateTransaction(Transaction t) async {
@@ -114,14 +127,16 @@ class DatabaseHelper {
   Future<List<RunLog>> getAllRunLogs() async {
     final db = await database;
     final maps = await db.query('run_logs', orderBy: 'date DESC');
-    return maps.map((m) => RunLog(
-      id: m['id'] as String,
-      distanceInKm: m['distanceInKm'] as double,
-      durationInMinutes: m['durationInMinutes'] as int,
-      pace: m['pace'] as String,
-      avgHeartRate: m['avgHeartRate'] as int,
-      date: DateTime.parse(m['date'] as String),
-    )).toList();
+    return maps
+        .map((m) => RunLog(
+              id: m['id'] as String,
+              distanceInKm: m['distanceInKm'] as double,
+              durationInMinutes: m['durationInMinutes'] as int,
+              pace: m['pace'] as String,
+              avgHeartRate: m['avgHeartRate'] as int,
+              date: DateTime.parse(m['date'] as String),
+            ))
+        .toList();
   }
 
   Future<void> updateRunLog(RunLog r) async {
