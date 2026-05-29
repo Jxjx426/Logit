@@ -2,18 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:logit/models/transaction.dart';
 import 'package:logit/database/database_helper.dart';
-
-// ================================
-// 宇宙主题色常量
-// ================================
-const kBg = Color(0xFF0D0D1A);
-const kCard = Color(0xFF1A1A2E);
-const kCard2 = Color(0xFF16213E);
-const kPurple = Color(0xFFB388FF);
-const kCyan = Color(0xFF80DEEA);
-const kPink = Color(0xFFF48FB1);
-const kGold = Color(0xFFFFD54F);
-const kBorder = Color(0xFF2A2A4A);
+import 'package:logit/theme/theme.dart';
 
 class FinanceScreen extends StatefulWidget {
   const FinanceScreen({super.key});
@@ -202,7 +191,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _CosmicIconBtn(
+                            CosmicIconBtn(
                               icon: Icons.chevron_left_rounded,
                               onTap: () => setState(() => _focusedMonth =
                                   DateTime(_focusedMonth.year,
@@ -215,7 +204,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white),
                             ),
-                            _CosmicIconBtn(
+                            CosmicIconBtn(
                               icon: Icons.chevron_right_rounded,
                               onTap: () => setState(() => _focusedMonth =
                                   DateTime(_focusedMonth.year,
@@ -642,10 +631,10 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            _CosmicTextField(
+                            CosmicTextField(
                                 controller: _titleCtrl, hint: '项目名称'),
                             const SizedBox(height: 10),
-                            _CosmicTextField(
+                            CosmicTextField(
                                 controller: _amountCtrl,
                                 hint: '金额 (RM)',
                                 isNumber: true),
@@ -792,70 +781,6 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
- 
-// ================================
-// 共用小组件
-// ================================
-class _CosmicIconBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  const _CosmicIconBtn({required this.icon, required this.onTap});
- 
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: kCard,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: kBorder),
-        ),
-        child: Icon(icon, color: kPurple, size: 22),
-      ),
-    );
-  }
-}
- 
-class _CosmicTextField extends StatelessWidget {
-  final TextEditingController controller;
-  final String hint;
-  final bool isNumber;
-  const _CosmicTextField(
-      {required this.controller, required this.hint, this.isNumber = false});
- 
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      keyboardType: isNumber
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
-        filled: true,
-        fillColor: kCard,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: kBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: kBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: kPurple),
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
     );
   }

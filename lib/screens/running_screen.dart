@@ -2,16 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:logit/models/run_log.dart';
 import 'package:logit/database/database_helper.dart';
-
-const kBg = Color(0xFF0D0D1A);
-const kCard = Color(0xFF1A1A2E);
-const kCard2 = Color(0xFF16213E);
-const kPurple = Color(0xFFB388FF);
-const kCyan = Color(0xFF80DEEA);
-const kPink = Color(0xFFF48FB1);
-const kGold = Color(0xFFFFD54F);
-const kOrange = Color(0xFFFFAB76);
-const kBorder = Color(0xFF2A2A4A);
+import 'package:logit/theme/theme.dart';
 
 class RunningScreen extends StatefulWidget {
   const RunningScreen({super.key});
@@ -156,7 +147,7 @@ class _RunningScreenState extends State<RunningScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _CosmicInputField(
+                      child: CosmicInputField(
                           controller: distCtrl,
                           label: '距离 (km)',
                           emoji: '🔥',
@@ -164,7 +155,7 @@ class _RunningScreenState extends State<RunningScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _CosmicInputField(
+                      child: CosmicInputField(
                           controller: durCtrl,
                           label: '时长 (min)',
                           emoji: '⏱️',
@@ -173,8 +164,8 @@ class _RunningScreenState extends State<RunningScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
- 
-                _CosmicInputField(
+
+                CosmicInputField(
                     controller: hrCtrl,
                     label: '平均心率 (bpm)',
                     emoji: '❤️',
@@ -275,7 +266,7 @@ class _RunningScreenState extends State<RunningScreen> {
     await DatabaseHelper.instance.deleteRunLog(id);
     await _loadRunLogs();
   }
- 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -548,19 +539,19 @@ class _RunCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _StatCell(emoji: '🔥',
+                StatCell(emoji: '🔥',
                     value: runLog.distanceInKm.toStringAsFixed(2),
                     unit: 'km', label: '距离', color: kCyan),
                 _divider(),
-                _StatCell(emoji: '⏱️',
+                StatCell(emoji: '⏱️',
                     value: '${runLog.durationInMinutes}',
                     unit: 'min', label: '时长', color: kPurple),
                 _divider(),
-                _StatCell(emoji: '⚡',
+                StatCell(emoji: '⚡',
                     value: runLog.pace.replaceAll(' /km', ''),
                     unit: '/km', label: '配速', color: kGold),
                 _divider(),
-                _StatCell(emoji: '❤️',
+                StatCell(emoji: '❤️',
                     value: '${runLog.avgHeartRate}',
                     unit: 'bpm', label: '心率', color: kPink),
               ],
@@ -570,92 +561,8 @@ class _RunCard extends StatelessWidget {
       ),
     );
   }
- 
+
   Widget _divider() => Container(
       height: 36, width: 1,
       color: kBorder);
-}
- 
-class _StatCell extends StatelessWidget {
-  final String emoji;
-  final String value;
-  final String unit;
-  final String label;
-  final Color color;
-  const _StatCell({
-    required this.emoji, required this.value,
-    required this.unit, required this.label, required this.color,
-  });
- 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(emoji, style: const TextStyle(fontSize: 18)),
-        const SizedBox(height: 6),
-        RichText(
-          text: TextSpan(children: [
-            TextSpan(text: value,
-                style: TextStyle(color: color, fontSize: 15,
-                    fontWeight: FontWeight.bold)),
-            TextSpan(text: ' $unit',
-                style: TextStyle(color: color.withOpacity(0.6), fontSize: 10)),
-          ]),
-        ),
-        const SizedBox(height: 3),
-        Text(label,
-            style: const TextStyle(color: Color(0xFF5A5A8A), fontSize: 11)),
-      ],
-    );
-  }
-}
- 
-class _CosmicInputField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final String emoji;
-  final String hint;
-  const _CosmicInputField({
-    required this.controller, required this.label,
-    required this.emoji, required this.hint,
-  });
- 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('$emoji  $label',
-            style: const TextStyle(
-                color: Color(0xFF8888BB), fontSize: 12,
-                fontWeight: FontWeight.w500)),
-        const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: Colors.white, fontSize: 15),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
-            filled: true,
-            fillColor: kCard2,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: kBorder),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: kBorder),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: kPurple),
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 12),
-          ),
-        ),
-      ],
-    );
-  }
 }
