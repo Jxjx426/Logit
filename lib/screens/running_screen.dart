@@ -3,6 +3,16 @@ import 'package:intl/intl.dart';
 import 'package:logit/models/run_log.dart';
 import 'package:logit/database/database_helper.dart';
 
+const kBg = Color(0xFF0D0D1A);
+const kCard = Color(0xFF1A1A2E);
+const kCard2 = Color(0xFF16213E);
+const kPurple = Color(0xFFB388FF);
+const kCyan = Color(0xFF80DEEA);
+const kPink = Color(0xFFF48FB1);
+const kGold = Color(0xFFFFD54F);
+const kOrange = Color(0xFFFFAB76);
+const kBorder = Color(0xFF2A2A4A);
+
 class RunningScreen extends StatefulWidget {
   const RunningScreen({super.key});
 
@@ -56,7 +66,7 @@ class _RunningScreenState extends State<RunningScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A1A1A),
+      backgroundColor:  kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -76,7 +86,7 @@ class _RunningScreenState extends State<RunningScreen> {
                   child: Container(
                     width: 40, height: 4,
                     decoration: BoxDecoration(
-                        color: Colors.grey.shade700,
+                        color: kBorder,
                         borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
@@ -109,7 +119,7 @@ class _RunningScreenState extends State<RunningScreen> {
                       builder: (context, child) => Theme(
                         data: ThemeData.dark().copyWith(
                           colorScheme: const ColorScheme.dark(
-                              primary: Color(0xFFFFB347)),
+                              primary: kPurple),
                         ),
                         child: child!,
                       ),
@@ -121,10 +131,10 @@ class _RunningScreenState extends State<RunningScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF252525),
+                      color: kCard2,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                          color: Colors.orangeAccent.withOpacity(0.3)),
+                          color: kPurple.withOpacity(0.4)),
                     ),
                     child: Row(
                       children: [
@@ -146,95 +156,110 @@ class _RunningScreenState extends State<RunningScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _InputField(
+                      child: _CosmicInputField(
                           controller: distCtrl,
                           label: '距离 (km)',
                           emoji: '🔥',
-                          hint: '5.0',
-                          isNumber: true),
+                          hint: '5.0'),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _InputField(
+                      child: _CosmicInputField(
                           controller: durCtrl,
                           label: '时长 (min)',
                           emoji: '⏱️',
-                          hint: '30',
-                          isNumber: true),
+                          hint: '30'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-
-                /// 心率
-                _InputField(
+ 
+                _CosmicInputField(
                     controller: hrCtrl,
                     label: '平均心率 (bpm)',
                     emoji: '❤️',
-                    hint: '155',
-                    isNumber: true),
+                    hint: '155'),
                 const SizedBox(height: 12),
-
-                /// 备注
+ 
                 TextField(
                   controller: notesCtrl,
                   style: const TextStyle(color: Colors.white, fontSize: 14),
                   maxLines: 2,
                   decoration: InputDecoration(
-                    hintText: '✍️  备注（今天感觉如何？）',
-                    hintStyle: TextStyle(
-                        color: Colors.grey.shade600, fontSize: 13),
+                    hintText: '🌙  备注（今天感觉如何？）',
+                    hintStyle: const TextStyle(
+                        color: Color(0xFF5A5A8A), fontSize: 13),
                     filled: true,
-                    fillColor: const Color(0xFF252525),
+                    fillColor: kCard2,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                      borderSide: const BorderSide(color: kBorder),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: kBorder),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: kPurple),
                     ),
                     contentPadding: const EdgeInsets.all(14),
                   ),
                 ),
                 const SizedBox(height: 24),
-
-                /// 保存
+ 
                 SizedBox(
                   width: double.infinity,
                   height: 52,
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      final dist = double.tryParse(distCtrl.text.trim()) ?? 0;
-                      final dur = int.tryParse(durCtrl.text.trim()) ?? 0;
-                      final hr = int.tryParse(hrCtrl.text.trim()) ?? 0;
-                      if (dist <= 0 || dur <= 0) return;
-
-                      final pace = _calcPace(dist, dur);
-                      final log = RunLog(
-                        id: editing?.id ??
-                            DateTime.now().millisecondsSinceEpoch.toString(),
-                        distanceInKm: dist,
-                        durationInMinutes: dur,
-                        pace: '$pace /km',
-                        avgHeartRate: hr,
-                        date: selectedDate,
-                      );
-
-                      if (editing != null) {
-                        await DatabaseHelper.instance.updateRunLog(log);
-                      } else {
-                        await DatabaseHelper.instance.insertRunLog(log);
-                      }
-                      await _loadRunLogs();
-                      Navigator.pop(ctx);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orangeAccent,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF6A1B9A), Color(0xFF1565C0)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(
-                      editing != null ? '💾  更新记录' : '💾  保存跑步记录',
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final dist =
+                            double.tryParse(distCtrl.text.trim()) ?? 0;
+                        final dur = int.tryParse(durCtrl.text.trim()) ?? 0;
+                        final hr = int.tryParse(hrCtrl.text.trim()) ?? 0;
+                        if (dist <= 0 || dur <= 0) return;
+ 
+                        final pace = _calcPace(dist, dur);
+                        final log = RunLog(
+                          id: editing?.id ??
+                              DateTime.now()
+                                  .millisecondsSinceEpoch
+                                  .toString(),
+                          distanceInKm: dist,
+                          durationInMinutes: dur,
+                          pace: '$pace /km',
+                          avgHeartRate: hr,
+                          date: selectedDate,
+                        );
+ 
+                        if (editing != null) {
+                          await DatabaseHelper.instance.updateRunLog(log);
+                        } else {
+                          await DatabaseHelper.instance.insertRunLog(log);
+                        }
+                        await _loadRunLogs();
+                        Navigator.pop(ctx);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text(
+                        editing != null ? '🚀  更新记录' : '🚀  保存跑步记录',
+                        style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white),
+                      ),
                     ),
                   ),
                 ),
@@ -245,157 +270,225 @@ class _RunningScreenState extends State<RunningScreen> {
       ),
     );
   }
-
+ 
   Future<void> _deleteRunLog(String id) async {
     await DatabaseHelper.instance.deleteRunLog(id);
     await _loadRunLogs();
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0F0F0F),
-        elevation: 0,
-        centerTitle: true,
-        title: const Text('Running',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showRunSheet(),
-        backgroundColor: Colors.orangeAccent,
-        foregroundColor: Colors.black,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('记录跑步',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-      ),
+      backgroundColor: kBg,
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: Colors.orangeAccent))
-          : Column(
-              children: [
-                /// 本月跑量
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.orangeAccent.withOpacity(0.2),
-                        Colors.deepOrange.withOpacity(0.08),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+              child: CircularProgressIndicator(color: kPurple))
+          : CustomScrollView(
+              slivers: [
+                /// 渐变 AppBar
+                SliverAppBar(
+                  expandedHeight: 120,
+                  pinned: true,
+                  backgroundColor: kBg,
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xFF0A1628),
+                            Color(0xFF0D0D1A),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                      child: SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('🏃  Running',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  )),
+                              const SizedBox(height: 4),
+                              ShaderMask(
+                                shaderCallback: (bounds) =>
+                                    const LinearGradient(
+                                  colors: [kCyan, kPurple],
+                                ).createShader(bounds),
+                                child: Text(
+                                  '本月 ${_monthlyTotal.toStringAsFixed(1)} km  •  ${_runLogs.length} 次',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: Colors.orangeAccent.withOpacity(0.3)),
                   ),
-                  child: Row(
-                    children: [
-                      const Text('🏅', style: TextStyle(fontSize: 36)),
-                      const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+ 
+                /// 本月总览卡
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0A1628), Color(0xFF0F0F2A)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: kCyan.withOpacity(0.25)),
+                      ),
+                      child: Row(
                         children: [
-                          const Text('本月累计跑量',
-                              style: TextStyle(
-                                  color: Colors.grey, fontSize: 13)),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_monthlyTotal.toStringAsFixed(1)} km',
-                            style: const TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orangeAccent,
-                            ),
+                          const Text('🌌', style: TextStyle(fontSize: 36)),
+                          const SizedBox(width: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('本月累计跑量',
+                                  style: TextStyle(
+                                      color: Color(0xFF8888BB),
+                                      fontSize: 13)),
+                              const SizedBox(height: 4),
+                              ShaderMask(
+                                shaderCallback: (b) =>
+                                    const LinearGradient(
+                                  colors: [kCyan, kPurple],
+                                ).createShader(b),
+                                child: Text(
+                                  '${_monthlyTotal.toStringAsFixed(1)} km',
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text('${_runLogs.length}',
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 24)),
+                              const Text('次记录',
+                                  style: TextStyle(
+                                      color: Color(0xFF8888BB),
+                                      fontSize: 12)),
+                            ],
                           ),
                         ],
                       ),
-                      const Spacer(),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('${_runLogs.length} 次',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18)),
-                          const Text('跑步记录',
-                              style: TextStyle(
-                                  color: Colors.grey, fontSize: 12)),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-
-                /// 列表
-                Expanded(
-                  child: _runLogs.isEmpty
-                      ? Center(
+ 
+                /// 跑步记录列表
+                _runLogs.isEmpty
+                    ? SliverFillRemaining(
+                        child: Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text('🏃',
+                              const Text('🌠',
                                   style: TextStyle(fontSize: 60)),
                               const SizedBox(height: 16),
                               const Text('还没有跑步记录哦！',
                                   style: TextStyle(
-                                      color: Colors.grey, fontSize: 16)),
+                                      color: Color(0xFF8888BB),
+                                      fontSize: 16)),
                               const SizedBox(height: 8),
-                              Text('点击下方按钮开始记录吧 ✨',
+                              const Text('点击下方按钮开始记录吧 ✨',
                                   style: TextStyle(
-                                      color: Colors.grey.shade700,
+                                      color: Color(0xFF5A5A8A),
                                       fontSize: 13)),
                             ],
                           ),
-                        )
-                      : ListView.builder(
-                          padding:
-                              const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                          itemCount: _runLogs.length,
-                          itemBuilder: (context, index) {
-                            final r = _runLogs[index];
-                            return Dismissible(
-                              key: Key(r.id),
-                              direction: DismissDirection.endToStart,
-                              background: Container(
-                                alignment: Alignment.centerRight,
-                                margin: const EdgeInsets.only(bottom: 14),
-                                padding:
-                                    const EdgeInsets.only(right: 20),
-                                decoration: BoxDecoration(
-                                  color:
-                                      Colors.redAccent.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Icon(Icons.delete_rounded,
-                                    color: Colors.redAccent),
-                              ),
-                              onDismissed: (_) => _deleteRunLog(r.id),
-                              child: _RunCard(
-                                runLog: r,
-                                onEdit: () => _showRunSheet(editing: r),
-                              ),
-                            );
-                          },
                         ),
-                ),
+                      )
+                    : SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final r = _runLogs[index];
+                              return Dismissible(
+                                key: Key(r.id),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  alignment: Alignment.centerRight,
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  padding: const EdgeInsets.only(right: 20),
+                                  decoration: BoxDecoration(
+                                    color: kPink.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Icon(Icons.delete_rounded,
+                                      color: kPink),
+                                ),
+                                onDismissed: (_) => _deleteRunLog(r.id),
+                                child: _RunCard(
+                                  runLog: r,
+                                  onEdit: () => _showRunSheet(editing: r),
+                                ),
+                              );
+                            },
+                            childCount: _runLogs.length,
+                          ),
+                        ),
+                      ),
               ],
             ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showRunSheet(),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        label: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF6A1B9A), Color(0xFF1565C0)],
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.add_rounded, color: Colors.white),
+              SizedBox(width: 8),
+              Text('记录跑步',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
-
-/// 跑步记录卡片
+ 
 class _RunCard extends StatelessWidget {
   final RunLog runLog;
   final VoidCallback onEdit;
-
   const _RunCard({required this.runLog, required this.onEdit});
-
+ 
   @override
   Widget build(BuildContext context) {
     final dateLabel =
@@ -403,81 +496,73 @@ class _RunCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: kBorder),
       ),
       child: Column(
         children: [
-          /// 卡片头
+          /// 头部
           Container(
             padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
             decoration: BoxDecoration(
-              color: Colors.orangeAccent.withOpacity(0.07),
+              color: kCyan.withOpacity(0.05),
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Row(
               children: [
-                const Text('🏃', style: TextStyle(fontSize: 20)),
+                const Text('🌟', style: TextStyle(fontSize: 18)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(dateLabel,
-                      style: TextStyle(
-                          color: Colors.grey.shade400,
+                      style: const TextStyle(
+                          color: Color(0xFF8888BB),
                           fontSize: 13,
                           fontWeight: FontWeight.w500)),
                 ),
-                /// 编辑按钮
                 GestureDetector(
                   onTap: onEdit,
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.06),
+                      color: kPurple.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: kPurple.withOpacity(0.2)),
                     ),
                     child: const Icon(Icons.edit_rounded,
-                        color: Colors.grey, size: 16),
+                        color: kPurple, size: 14),
                   ),
                 ),
               ],
             ),
           ),
-
-          /// 四大指标
+ 
+          /// 指标
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _StatCell(
-                    emoji: '🔥',
+                _StatCell(emoji: '🔥',
                     value: runLog.distanceInKm.toStringAsFixed(2),
-                    unit: 'km',
-                    label: '距离',
-                    color: const Color(0xFF62FCD7)),
+                    unit: 'km', label: '距离', color: kCyan),
                 _divider(),
-                _StatCell(
-                    emoji: '⏱️',
+                _StatCell(emoji: '⏱️',
                     value: '${runLog.durationInMinutes}',
-                    unit: 'min',
-                    label: '时长',
-                    color: Colors.blueAccent),
+                    unit: 'min', label: '时长', color: kPurple),
                 _divider(),
-                _StatCell(
-                    emoji: '⚡',
+                _StatCell(emoji: '⚡',
                     value: runLog.pace.replaceAll(' /km', ''),
-                    unit: '/km',
-                    label: '配速',
-                    color: Colors.yellowAccent),
+                    unit: '/km', label: '配速', color: kGold),
                 _divider(),
-                _StatCell(
-                    emoji: '❤️',
+                _StatCell(emoji: '❤️',
                     value: '${runLog.avgHeartRate}',
-                    unit: 'bpm',
-                    label: '心率',
-                    color: Colors.redAccent),
+                    unit: 'bpm', label: '心率', color: kPink),
               ],
             ),
           ),
@@ -485,72 +570,56 @@ class _RunCard extends StatelessWidget {
       ),
     );
   }
-
+ 
   Widget _divider() => Container(
-      height: 40,
-      width: 1,
-      color: Colors.white.withOpacity(0.06));
+      height: 36, width: 1,
+      color: kBorder);
 }
-
+ 
 class _StatCell extends StatelessWidget {
   final String emoji;
   final String value;
   final String unit;
   final String label;
   final Color color;
-
   const _StatCell({
-    required this.emoji,
-    required this.value,
-    required this.unit,
-    required this.label,
-    required this.color,
+    required this.emoji, required this.value,
+    required this.unit, required this.label, required this.color,
   });
-
+ 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(emoji, style: const TextStyle(fontSize: 20)),
+        Text(emoji, style: const TextStyle(fontSize: 18)),
         const SizedBox(height: 6),
         RichText(
           text: TextSpan(children: [
-            TextSpan(
-                text: value,
-                style: TextStyle(
-                    color: color,
-                    fontSize: 16,
+            TextSpan(text: value,
+                style: TextStyle(color: color, fontSize: 15,
                     fontWeight: FontWeight.bold)),
-            TextSpan(
-                text: ' $unit',
-                style: TextStyle(
-                    color: color.withOpacity(0.7), fontSize: 11)),
+            TextSpan(text: ' $unit',
+                style: TextStyle(color: color.withOpacity(0.6), fontSize: 10)),
           ]),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         Text(label,
-            style:
-                TextStyle(color: Colors.grey.shade500, fontSize: 11)),
+            style: const TextStyle(color: Color(0xFF5A5A8A), fontSize: 11)),
       ],
     );
   }
 }
-
-class _InputField extends StatelessWidget {
+ 
+class _CosmicInputField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final String emoji;
   final String hint;
-  final bool isNumber;
-
-  const _InputField({
-    required this.controller,
-    required this.label,
-    required this.emoji,
-    required this.hint,
-    this.isNumber = false,
+  const _CosmicInputField({
+    required this.controller, required this.label,
+    required this.emoji, required this.hint,
   });
-
+ 
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -558,24 +627,29 @@ class _InputField extends StatelessWidget {
       children: [
         Text('$emoji  $label',
             style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
+                color: Color(0xFF8888BB), fontSize: 12,
                 fontWeight: FontWeight.w500)),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
-          keyboardType: isNumber
-              ? const TextInputType.numberWithOptions(decimal: true)
-              : TextInputType.text,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(color: Colors.white, fontSize: 15),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.grey.shade700),
+            hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
             filled: true,
-            fillColor: const Color(0xFF252525),
+            fillColor: kCard2,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide.none,
+              borderSide: const BorderSide(color: kBorder),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: kBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: kPurple),
             ),
             contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14, vertical: 12),
