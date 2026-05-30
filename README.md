@@ -24,19 +24,36 @@
 - **Language:** Dart - A strongly-typed, object-oriented language optimized for client-side performance and smooth rendering.
 - **Design Pattern:** Object-Oriented Design (OOD) principles with full modular decoupling of screens, data states, and presentation components.
 
+### 🎨 Theme Architecture
+The app uses a **centralized theme system** for consistency and maintainability:
+
+- **Color Palette:** All cosmic theme colors defined in `lib/theme/colors.dart` (kBg, kCard, kPurple, kCyan, kPink, kGold, kBorder, etc.)
+- **Gradients:** Pre-defined gradient constants for AppBar, cards, and UI elements (kPrimaryGradient, kAppBarGradient, kCardGradient, etc.)
+- **Reusable Widgets:** Custom UI components in `lib/theme/widgets/cosmic_widgets.dart`:
+  - `CosmicIconBtn` - Themed icon button component
+  - `CosmicTextField` - Text input with theme styling
+  - `CosmicInputField` - Labeled input field for forms
+  - `StatCell` - Statistics display component for metrics
+- **Single Import:** All theme assets exported via `lib/theme/theme.dart` for clean imports across the app
+
 ### 📂 Directory Structure
 ```text
 lib/
-├── main.dart               # App entry point, global themes, and Main Shell navigation
-├── screens/                # Core presentation views
-│   ├── home_screen.dart    # Page 1: Central Dashboard View
-│   ├── finance_screen.dart # Page 2: Transaction Ledger View (Under Dev)
-│   └── running_screen.dart # Page 3: Running Logs View (Under Dev)
-├── models/                 # Data structural classes
+├── main.dart                        # App entry point, global themes, and Main Shell navigation
+├── screens/                         # Core presentation views
+│   ├── home_screen.dart             # Page 1: Central Dashboard View
+│   ├── finance_screen.dart          # Page 2: Transaction Ledger View (Under Dev)
+│   └── running_screen.dart          # Page 3: Running Logs View (Under Dev)
+├── models/                          # Data structural classes
 │   ├── transaction.dart 
 │   └── run_log.dart 
-├── widgets/                # Reusable UI components
-├── theme/                  # Global design systems & color palettes
+├── database/                        # Local database & persistence
+│   └── database_helper.dart
+├── theme/                           # Global design systems & color palettes
+│   ├── colors.dart                  # All color constants & gradients
+│   ├── theme.dart                   # Central theme export file
+│   └── widgets/
+│       └── cosmic_widgets.dart      # Reusable UI components
 ```
 
 ---
@@ -70,18 +87,159 @@ flutter run
 
 ---
 
-## 📅 Break Development Roadmap
+## 📅 Development Roadmap
 - **[x] Phase 1 (Core Shell):** Global Material 3 Dark Theme integration, structural BottomNavigationBar setup, and complete HomeScreen frontend interface.
 
-- **[ ] Phase 2 (Finance Module):** Bind mock transaction data streams to dynamic ListViews and implement a showModalBottomSheet modal form for input entry.
+- **[x] Phase 1.5 (Theme Refactoring):** Extracted theme design to dedicated `lib/theme/` folder with centralized color constants, gradients, and reusable widgets for cleaner code organization.
 
-- **[ ] Phase 3 (Running Module):** Design metrics-driven log cards and implement real-time background algorithms to calculate average pace based on distance and duration variables.
+- **[x] Phase 2 (Finance Module):** Dynamic transaction ledger with modal form input, category filtering, calendar view, and real-time balance calculations.
 
-- **[ ] Phase 4 (Data Persistence):** Introduce local storage / lightweight relational databases to ensure session data persistence across application restarts.
+- **[x] Phase 3 (Running Module):** Metrics-driven run log cards displaying distance, duration, pace, and heart rate with persistent data storage.
+
+- **[ ] Phase 4 (Advanced Analytics):** Cross-functional insights dashboard combining finance & fitness data, stress correlation analysis, and achievement badges.
+
+- **[ ] Phase 5 (Social Features):** User profiles, activity sharing, and community challenges (future enhancement).
 
 ---
 
-## 👥 Developer
+## 💡 How to Use
+
+### Finance Ledger
+1. Navigate to the **Finance** tab (second icon in bottom navigation)
+2. Click the **+** button to add a transaction
+3. Select a category (Food 🍔, Transport 🚌, Shopping 🛍️, or Others 📦)
+4. Enter transaction title and amount
+5. Transactions are organized by day with quick calendar navigation
+
+### Running Logs
+1. Navigate to the **Running** tab (third icon in bottom navigation)
+2. Click the **+** button to log a run
+3. Enter distance (km), duration (minutes), and average heart rate
+4. The app automatically calculates your pace (/km)
+5. View all runs with key metrics on beautiful metric cards
+
+### Theme Customization
+To modify colors globally, edit `lib/theme/colors.dart`:
+
+```dart
+// Example: Change primary accent color
+const Color kPurple = Color(0xFFYourColorCode);
+
+// The change applies everywhere automatically!
+```
+
+---
+
+## 🗂️ Data Models
+
+### Transaction
+```dart
+class Transaction {
+  final String id;
+  final String title;
+  final double amount;
+  final ExpenseCategory category;
+  final DateTime date;
+}
+```
+
+### RunLog
+```dart
+class RunLog {
+  final String id;
+  final double distanceInKm;
+  final int durationInMinutes;
+  final String pace;  // Calculated automatically
+  final int avgHeartRate;
+  final DateTime date;
+}
+```
+
+---
+
+## 🎨 Theme Colors & Components
+
+### Available Colors
+- **kBg** - Main background (#0D0D1A)
+- **kCard** - Card background (#1A1A2E)
+- **kCard2** - Secondary card (#16213E)
+- **kPurple** - Primary accent (#B388FF)
+- **kCyan** - Secondary accent (#80DEEA)
+- **kPink** - Highlight color (#F48FB1)
+- **kGold** - Success/positive (#FFD54F)
+- **kBorder** - Border color (#2A2A4A)
+
+### Reusable Widgets
+```dart
+// Icon button
+CosmicIconBtn(
+  icon: Icons.add,
+  onTap: () { /* action */ },
+)
+
+// Text input
+CosmicTextField(
+  controller: textController,
+  hint: 'Enter text',
+)
+
+// Labeled input field
+CosmicInputField(
+  controller: controller,
+  label: 'Distance',
+  emoji: '🔥',
+  hint: '5.0',
+)
+
+// Metrics display
+StatCell(
+  emoji: '🔥',
+  value: '5.2',
+  unit: 'km',
+  label: 'Distance',
+  color: kCyan,
+)
+```
+
+---
+
+## 🛠️ Development & Contributing
+
+### Code Structure Principles
+- **Modular Design:** Separate concerns into screens, models, themes, and widgets
+- **DRY Principle:** Reuse components and centralize configuration
+- **Type Safety:** Leverage Dart's strong typing system
+- **Clean Architecture:** Keep business logic separate from UI
+
+### Running Tests
+```bash
+flutter test
+```
+
+### Code Analysis
+```bash
+flutter analyze
+```
+
+### Building for Production
+```bash
+# Android
+flutter build apk
+
+# iOS
+flutter build ios
+```
+
+---
+
+## 📝 Notes for Future Development
+
+- **Database:** Currently uses SQLite via `database_helper.dart` for local persistence
+- **Performance:** App is optimized for smooth 60fps rendering on modern devices
+- **Accessibility:** Dark theme reduces eye strain; consider adding font size settings in future phases
+- **Scalability:** Current architecture supports easy addition of new features and screens
+
+---
 **Chiu Jing Xian**- Software Engineering Student at Asia Pacific University (APU)
 
 Feel free to drop a Star 🌟 or submit a Pull Request to help squash some cortisol!
