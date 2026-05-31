@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
+import 'package:sqflite/sqflite.dart' hide Transaction;
 import 'package:path/path.dart';
 import 'package:logit/models/transaction.dart';
 import 'package:logit/models/run_log.dart';
@@ -12,20 +11,11 @@ class DatabaseHelper {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('endless.db');
+    _database = await _initDB('logit.db');
     return _database!;
   }
 
   Future<Database> _initDB(String fileName) async {
-    // Windows / Linux / macOS 用 ffi
-    if (!kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux ||
-            defaultTargetPlatform == TargetPlatform.macOS)) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
-
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, fileName);
     return await openDatabase(
@@ -45,7 +35,6 @@ class DatabaseHelper {
         date TEXT NOT NULL
       )
     ''');
-
     await db.execute('''
       CREATE TABLE run_logs (
         id TEXT PRIMARY KEY,
@@ -76,31 +65,23 @@ class DatabaseHelper {
   Future<List<Transaction>> getAllTransactions() async {
     final db = await database;
     final maps = await db.query('transactions', orderBy: 'date DESC');
-    return maps
-        .map((m) => Transaction(
-              id: m['id'] as String,
-              title: m['title'] as String,
-              category: ExpenseCategory.values
-                  .firstWhere((e) => e.name == m['category']),
-              amount: m['amount'] as double,
-              date: DateTime.parse(m['date'] as String),
-            ))
-        .toList();
+    return maps.map((m) => Transaction(
+      id: m['id'] as String,
+      title: m['title'] as String,
+      category: ExpenseCategory.values.firstWhere((e) => e.name == m['category']),
+      amount: m['amount'] as double,
+      date: DateTime.parse(m['date'] as String),
+    )).toList();
   }
 
   Future<void> updateTransaction(Transaction t) async {
     final db = await database;
-    await db.update(
-      'transactions',
-      {
-        'title': t.title,
-        'category': t.category.name,
-        'amount': t.amount,
-        'date': t.date.toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: [t.id],
-    );
+    await db.update('transactions', {
+      'title': t.title,
+      'category': t.category.name,
+      'amount': t.amount,
+      'date': t.date.toIso8601String(),
+    }, where: 'id = ?', whereArgs: [t.id]);
   }
 
   Future<void> deleteTransaction(String id) async {
@@ -127,32 +108,25 @@ class DatabaseHelper {
   Future<List<RunLog>> getAllRunLogs() async {
     final db = await database;
     final maps = await db.query('run_logs', orderBy: 'date DESC');
-    return maps
-        .map((m) => RunLog(
-              id: m['id'] as String,
-              distanceInKm: m['distanceInKm'] as double,
-              durationInMinutes: m['durationInMinutes'] as int,
-              pace: m['pace'] as String,
-              avgHeartRate: m['avgHeartRate'] as int,
-              date: DateTime.parse(m['date'] as String),
-            ))
-        .toList();
+    return maps.map((m) => RunLog(
+      id: m['id'] as String,
+      distanceInKm: m['distanceInKm'] as double,
+      durationInMinutes: m['durationInMinutes'] as int,
+      pace: m['pace'] as String,
+      avgHeartRate: m['avgHeartRate'] as int,
+      date: DateTime.parse(m['date'] as String),
+    )).toList();
   }
 
   Future<void> updateRunLog(RunLog r) async {
     final db = await database;
-    await db.update(
-      'run_logs',
-      {
-        'distanceInKm': r.distanceInKm,
-        'durationInMinutes': r.durationInMinutes,
-        'pace': r.pace,
-        'avgHeartRate': r.avgHeartRate,
-        'date': r.date.toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: [r.id],
-    );
+    await db.update('run_logs', {
+      'distanceInKm': r.distanceInKm,
+      'durationInMinutes': r.durationInMinutes,
+      'pace': r.pace,
+      'avgHeartRate': r.avgHeartRate,
+      'date': r.date.toIso8601String(),
+    }, where: 'id = ?', whereArgs: [r.id]);
   }
 
   Future<void> deleteRunLog(String id) async {
