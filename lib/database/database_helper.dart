@@ -16,13 +16,28 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDB(String fileName) async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, fileName);
-    return await openDatabase(
-      path,
-      version: 1,
-      onCreate: _createDB,
-    );
+    try {
+      final dbPath = await getDatabasesPath();
+      final path = join(dbPath, fileName);
+      return await openDatabase(
+        path,
+        version: 1,
+        onCreate: _createDB,
+        onUpgrade: (db, oldVersion, newVersion) async {
+          // Handle database upgrades here if needed
+        },
+      );
+    } catch (e) {
+      // If database is corrupted, delete it and retry
+      final dbPath = await getDatabasesPath();
+      final path = join(dbPath, fileName);
+      await deleteDatabase(path);
+      return await openDatabase(
+        path,
+        version: 1,
+        onCreate: _createDB,
+      );
+    }
   }
 
   Future _createDB(Database db, int version) async {
