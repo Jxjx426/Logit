@@ -22,11 +22,23 @@ class _RunningScreenState extends State<RunningScreen> {
   }
 
   Future<void> _loadRunLogs() async {
-    final data = await DatabaseHelper.instance.getAllRunLogs();
-    setState(() {
-      _runLogs = data;
-      _isLoading = false;
-    });
+    try {
+      final data = await DatabaseHelper.instance.getAllRunLogs();
+      setState(() {
+        _runLogs = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading run logs: $e');
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading run logs: $e')),
+        );
+      }
+    }
   }
 
   double get _monthlyTotal {

@@ -24,11 +24,23 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   Future<void> _loadTransactions() async {
-    final data = await DatabaseHelper.instance.getAllTransactions();
-    setState(() {
-      _transactions = data;
-      _isLoading = false;
-    });
+    try {
+      final data = await DatabaseHelper.instance.getAllTransactions();
+      setState(() {
+        _transactions = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading transactions: $e');
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading transactions: $e')),
+        );
+      }
+    }
   }
 
   List<Transaction> _txForDay(DateTime day) => _transactions
