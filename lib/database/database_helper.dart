@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:developer' as developer;
 import 'package:sqflite/sqflite.dart' hide Transaction;
 import 'package:path/path.dart';
 import 'package:logit/models/transaction.dart';
@@ -16,9 +18,9 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDB(String fileName) async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, fileName);
     try {
-      final dbPath = await getDatabasesPath();
-      final path = join(dbPath, fileName);
       return await openDatabase(
         path,
         version: 1,
@@ -27,16 +29,33 @@ class DatabaseHelper {
           // Handle database upgrades here if needed
         },
       );
-    } catch (e) {
-      // If database is corrupted, delete it and retry
-      final dbPath = await getDatabasesPath();
-      final path = join(dbPath, fileName);
-      await deleteDatabase(path);
+    } on DatabaseException {
+      // Backup corrupted DB before deleting to avoid silent data loss
+      final backupPath = join(dbPath, '$fileName.corrupt.${DateTime.now().toIso8601String()}');
+      try {
+        if (await File(path).exists()) {
+          await File(path).copy(backupPath);
+          developer.log('Backed up corrupted DB to $backupPath', name: 'DatabaseHelper');
+        }
+      } catch (copyErr, copySt) {
+        developer.log('Failed to backup DB: $copyErr', name: 'DatabaseHelper', error: copyErr, stackTrace: copySt);
+      }
+
+      try {
+        await deleteDatabase(path);
+      } catch (delErr, delSt) {
+        developer.log('Failed to delete corrupted DB: $delErr', name: 'DatabaseHelper', error: delErr, stackTrace: delSt);
+      }
+
+      // Create a fresh database
       return await openDatabase(
         path,
         version: 1,
         onCreate: _createDB,
       );
+    } catch (e, st) {
+      developer.log('Unexpected error opening DB: $e', name: 'DatabaseHelper', error: e, stackTrace: st);
+      rethrow;
     }
   }
 
