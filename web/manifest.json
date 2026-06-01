@@ -1,6 +1,6 @@
 {
-    "name": "endless",
-    "short_name": "endless",
+    "name": "logit",
+    "short_name": "logit",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
