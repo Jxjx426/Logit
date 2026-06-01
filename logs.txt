@@ -1,0 +1,9 @@
+﻿Connected devices:
+Windows (desktop) ΓÇó windows ΓÇó windows-x64    ΓÇó Microsoft Windows [Version 10.0.26200.8457]
+Chrome (web)      ΓÇó chrome  ΓÇó web-javascript ΓÇó Google Chrome 148.0.7778.181
+Edge (web)        ΓÇó edge    ΓÇó web-javascript ΓÇó Microsoft Edge 148.0.3967.70
+[1]: Windows (windows)
+[2]: Chrome (chrome)
+[3]: Edge (edge)
+Please choose one (or "q" to quit): flutter run
+Please choose one (or "q" to quit): 
