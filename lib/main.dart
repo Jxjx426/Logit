@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:logit/screens/calories_screen.dart';
 import 'package:logit/screens/finance_screen.dart';
 import 'package:logit/screens/running_screen.dart';
 
@@ -66,6 +67,7 @@ class _MainScreenState extends State<MainScreen> {
   final List<Widget> _screens = const [
     FinanceScreen(),
     RunningScreen(),
+    CaloriesScreen(),
   ];
 
   @override
@@ -110,6 +112,10 @@ class _MainScreenState extends State<MainScreen> {
             BottomNavigationBarItem(
               icon: Icon(Icons.directions_run_rounded),
               label: 'Running',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.local_fire_department_rounded),
+              label: 'Calories',
             ),
           ],
         ),
