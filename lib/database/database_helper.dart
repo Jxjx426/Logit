@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:developer' as developer;
 import 'package:sqflite/sqflite.dart' hide Transaction;
 import 'package:path/path.dart';
+import 'package:logit/models/calorie_record.dart';
 import 'package:logit/models/transaction.dart';
 import 'package:logit/models/run_log.dart';
 
@@ -23,10 +24,23 @@ class DatabaseHelper {
     try {
       return await openDatabase(
         path,
-        version: 1,
+        version: 2,
         onCreate: _createDB,
         onUpgrade: (db, oldVersion, newVersion) async {
-          // Handle database upgrades here if needed
+          if (oldVersion < 2) {
+            await db.execute('''
+              CREATE TABLE calorie_records (
+                id TEXT PRIMARY KEY,
+                date TEXT NOT NULL,
+                breakfast REAL NOT NULL,
+                lunch REAL NOT NULL,
+                dinner REAL NOT NULL,
+                snack REAL NOT NULL,
+                total REAL NOT NULL,
+                weight REAL
+              )
+            ''');
+          }
         },
       );
     } on DatabaseException {
@@ -77,6 +91,18 @@ class DatabaseHelper {
         pace TEXT NOT NULL,
         avgHeartRate INTEGER NOT NULL,
         date TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE calorie_records (
+        id TEXT PRIMARY KEY,
+        date TEXT NOT NULL,
+        breakfast REAL NOT NULL,
+        lunch REAL NOT NULL,
+        dinner REAL NOT NULL,
+        snack REAL NOT NULL,
+        total REAL NOT NULL,
+        weight REAL
       )
     ''');
   }
@@ -166,5 +192,56 @@ class DatabaseHelper {
   Future<void> deleteRunLog(String id) async {
     final db = await database;
     await db.delete('run_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ================================
+  // CALORIE RECORDS CRUD
+  // ================================
+
+  Future<void> insertCalorieRecord(CalorieRecord record) async {
+    final db = await database;
+    await db.insert('calorie_records', {
+      'id': record.id,
+      'date': record.date.toIso8601String(),
+      'breakfast': record.breakfast,
+      'lunch': record.lunch,
+      'dinner': record.dinner,
+      'snack': record.snack,
+      'total': record.total,
+      'weight': record.weight,
+    });
+  }
+
+  Future<List<CalorieRecord>> getAllCalorieRecords() async {
+    final db = await database;
+    final maps = await db.query('calorie_records', orderBy: 'date ASC');
+    return maps.map((m) => CalorieRecord(
+      id: m['id'] as String,
+      date: DateTime.parse(m['date'] as String),
+      breakfast: m['breakfast'] as double,
+      lunch: m['lunch'] as double,
+      dinner: m['dinner'] as double,
+      snack: m['snack'] as double,
+      total: m['total'] as double,
+      weight: m['weight'] as double?,
+    )).toList();
+  }
+
+  Future<void> updateCalorieRecord(CalorieRecord record) async {
+    final db = await database;
+    await db.update('calorie_records', {
+      'date': record.date.toIso8601String(),
+      'breakfast': record.breakfast,
+      'lunch': record.lunch,
+      'dinner': record.dinner,
+      'snack': record.snack,
+      'total': record.total,
+      'weight': record.weight,
+    }, where: 'id = ?', whereArgs: [record.id]);
+  }
+
+  Future<void> deleteCalorieRecord(String id) async {
+    final db = await database;
+    await db.delete('calorie_records', where: 'id = ?', whereArgs: [id]);
   }
 }
