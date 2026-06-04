@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:logit/database/database_helper.dart';
+import 'package:logit/models/calorie_record.dart';
 import 'package:logit/theme/theme.dart';
 
 class CaloriesScreen extends StatefulWidget {
@@ -14,14 +16,22 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   final _dinnerCtrl = TextEditingController();
   final _snackCtrl = TextEditingController();
 
-  final int _currentCycle = 3;
-  final int _currentDay = 4;
   final int _cycleLength = 10;
-  final double _startWeight = 41.5;
-  final double _currentWeight = 41.1;
   final int _targetDay = 10;
-  final double _targetIntake = 1600;
-  final List<double> _previousDailyIntake = [1500, 1450, 1420];
+
+  final _weightCtrl = TextEditingController();
+
+  List<CalorieRecord> _records = [];
+  CalorieRecord? _todayRecord;
+  DateTime? _lastLoadedDate;
+
+  DateTime get _today => DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCalorieRecords();
+  }
 
   @override
   void dispose() {
@@ -29,7 +39,42 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     _lunchCtrl.dispose();
     _dinnerCtrl.dispose();
     _snackCtrl.dispose();
+    _weightCtrl.dispose();
     super.dispose();
+  }
+
+  bool _datesEqual(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  Future<void> _loadCalorieRecords() async {
+    final data = await DatabaseHelper.instance.getAllCalorieRecords();
+    setState(() {
+      _records = data;
+      final todayMatch = _records.where((record) => _datesEqual(record.date, _today)).toList();
+      _todayRecord = todayMatch.isNotEmpty ? todayMatch.first : null;
+      _syncTodayControllers();
+    });
+  }
+
+  void _syncTodayControllers() {
+    if (_todayRecord != null) {
+      _breakfastCtrl.text = _todayRecord!.breakfast.toStringAsFixed(0);
+      _lunchCtrl.text = _todayRecord!.lunch.toStringAsFixed(0);
+      _dinnerCtrl.text = _todayRecord!.dinner.toStringAsFixed(0);
+      _snackCtrl.text = _todayRecord!.snack.toStringAsFixed(0);
+      if (_todayRecord!.weight != null) {
+        _weightCtrl.text = _todayRecord!.weight!.toStringAsFixed(1);
+      } else {
+        _weightCtrl.clear();
+      }
+    } else {
+      _breakfastCtrl.clear();
+      _lunchCtrl.clear();
+      _dinnerCtrl.clear();
+      _snackCtrl.clear();
+      _weightCtrl.clear();
+    }
   }
 
   double _valueFrom(TextEditingController controller) {
@@ -43,36 +88,115 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
         _valueFrom(_snackCtrl);
   }
 
-  double get _cycleAverage {
-    final accumulated = _previousDailyIntake.fold(0.0, (sum, item) => sum + item);
-    return (_todayTotal + accumulated) / _currentDay;
+  List<CalorieRecord> get _currentCycleRecords {
+    final cycleStartIndex = (_records.length ~/ _cycleLength) * _cycleLength;
+    return _records.skip(cycleStartIndex).take(_cycleLength).toList();
   }
 
-  double get _averageDifference => _cycleAverage - _targetIntake;
+  int get _currentCycle {
+    return (_records.length ~/ _cycleLength) + 1;
+  }
 
-  bool get _hasCalories => _todayTotal > 0;
+  int get _currentDay {
+    final currentCycle = _currentCycleRecords;
+    if (currentCycle.isEmpty) return 1;
+    if (_todayRecord != null) {
+      final todayIndex = currentCycle.indexWhere((record) => _datesEqual(record.date, _today));
+      return todayIndex >= 0 ? todayIndex + 1 : currentCycle.length;
+    }
+    if (currentCycle.length >= _cycleLength) return 1;
+    return currentCycle.length + 1;
+  }
 
-  List<_CycleSummary> get _historyItems => const [
-        _CycleSummary(
-          title: 'Cycle #1',
-          startWeight: '41.5kg',
-          endWeight: '41.0kg',
-          averageIntake: '1500 kcal',
-        ),
-        _CycleSummary(
-          title: 'Cycle #2',
-          startWeight: '41.0kg',
-          endWeight: '40.8kg',
-          averageIntake: '1450 kcal',
-        ),
-        _CycleSummary(
-          title: 'Cycle #3',
-          startWeight: 'In Progress',
-          endWeight: '',
-          averageIntake: '',
-          inProgress: true,
-        ),
-      ];
+  double get _cycleAverage {
+    final currentCycle = _currentCycleRecords;
+    if (currentCycle.isEmpty) return 0;
+    final total = currentCycle.fold(0.0, (sum, record) => sum + record.total);
+    return total / currentCycle.length;
+  }
+
+  bool get _hasCalorieHistory => _records.isNotEmpty;
+
+  String get _startWeightLabel {
+    final currentCycle = _currentCycleRecords;
+    final weightRecords = currentCycle.where((r) => r.weight != null).toList();
+    if (weightRecords.isEmpty) return '--';
+    return '${weightRecords.first.weight!.toStringAsFixed(1)} kg';
+  }
+
+  String get _currentWeightLabel {
+    final weightRecords = _records.where((r) => r.weight != null).toList();
+    if (weightRecords.isEmpty) return '--';
+    return '${weightRecords.last.weight!.toStringAsFixed(1)} kg';
+  }
+
+  String get _weightDifferenceLabel {
+    final currentWeight = _records.where((r) => r.weight != null).map((r) => r.weight!).toList();
+    if (currentWeight.length < 2) return '--';
+    final start = currentWeight.first;
+    final current = currentWeight.last;
+    final diff = current - start;
+    final prefix = diff >= 0 ? '+' : '-';
+    return '$prefix${diff.abs().toStringAsFixed(1)} kg';
+  }
+
+  List<_CycleSummary> get _historyItems {
+    final cycleCount = (_records.length + _cycleLength - 1) ~/ _cycleLength;
+    return List.generate(cycleCount, (index) {
+      final chunk = _records.skip(index * _cycleLength).take(_cycleLength).toList();
+      final weightRecords = chunk.where((record) => record.weight != null).toList();
+      final startWeight = weightRecords.isNotEmpty ? '${weightRecords.first.weight!.toStringAsFixed(1)}kg' : '--';
+      final endWeight = weightRecords.isNotEmpty ? '${weightRecords.last.weight!.toStringAsFixed(1)}kg' : '--';
+      final average = chunk.isEmpty ? 0 : (chunk.fold(0.0, (sum, record) => sum + record.total) / chunk.length).round();
+      final isCurrentCycle = index == cycleCount - 1 && chunk.length < _cycleLength;
+      return _CycleSummary(
+        title: 'Cycle #${index + 1}',
+        startWeight: isCurrentCycle ? 'In Progress' : startWeight,
+        endWeight: isCurrentCycle ? '' : endWeight,
+        averageIntake: isCurrentCycle ? '' : '$average kcal',
+        inProgress: isCurrentCycle,
+      );
+    });
+  }
+
+  Future<void> _saveTodayRecord() async {
+    final breakfast = _valueFrom(_breakfastCtrl);
+    final lunch = _valueFrom(_lunchCtrl);
+    final dinner = _valueFrom(_dinnerCtrl);
+    final snack = _valueFrom(_snackCtrl);
+    final weight = double.tryParse(_weightCtrl.text.trim());
+    final total = breakfast + lunch + dinner + snack;
+
+    if (breakfast == 0 && lunch == 0 && dinner == 0 && snack == 0) {
+      if (_todayRecord != null) {
+        await DatabaseHelper.instance.deleteCalorieRecord(_todayRecord!.id);
+      }
+      setState(() {
+        _todayRecord = null;
+      });
+      await _loadCalorieRecords();
+      return;
+    }
+
+    final record = CalorieRecord(
+      id: _todayRecord?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      date: _today,
+      breakfast: breakfast,
+      lunch: lunch,
+      dinner: dinner,
+      snack: snack,
+      total: total,
+      weight: weight,
+    );
+
+    if (_todayRecord != null) {
+      await DatabaseHelper.instance.updateCalorieRecord(record);
+    } else {
+      await DatabaseHelper.instance.insertCalorieRecord(record);
+    }
+
+    await _loadCalorieRecords();
+  }
 
   void _openHistorySheet() {
     showModalBottomSheet(
@@ -178,57 +302,15 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     );
   }
 
-  Widget _buildInfoCard({
-    required String label,
-    required String value,
-    required String subtitle,
-    required Color accent,
-  }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF120F2E), Color(0xFF17173B)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFF2A2A4A)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style: const TextStyle(
-                  color: Color(0xFF8A8ACC),
-                  fontSize: 12,
-                )),
-            const SizedBox(height: 12),
-            Text(value,
-                style: TextStyle(
-                  color: accent,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                )),
-            const SizedBox(height: 6),
-            Text(subtitle,
-                style: const TextStyle(
-                  color: Color(0xFF6D6E8B),
-                  fontSize: 12,
-                )),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final targetLabel = _averageDifference <= 0
-        ? '-${_averageDifference.abs().round()} kcal'
-        : '+${_averageDifference.abs().round()} kcal';
-    final targetColor = _averageDifference <= 0 ? const Color(0xFF80DEEA) : kOrange;
+    // Auto-reload when date changes
+    if (_lastLoadedDate == null || !_datesEqual(_lastLoadedDate!, _today)) {
+      _lastLoadedDate = _today;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadCalorieRecords();
+      });
+    }
 
     return Scaffold(
       backgroundColor: kBg,
@@ -380,11 +462,33 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: _saveTodayRecord,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF6A1B9A),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: Text(
+                          _todayRecord != null ? 'Update today\'s intake' : 'Save today\'s intake',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 24),
-              if (!_hasCalories) ...[
+              if (!_hasCalorieHistory) ...[
                 const SizedBox(height: 24),
                 Container(
                   width: double.infinity,
@@ -417,22 +521,41 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                 ),
               ],
               const SizedBox(height: 24),
-              Row(
-                children: [
-                  _buildInfoCard(
-                    label: 'Average Intake',
-                    value: '${_cycleAverage.round()} kcal',
-                    subtitle: 'Current cycle average',
-                    accent: kPurple,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF120F2E), Color(0xFF17173B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  const SizedBox(width: 14),
-                  _buildInfoCard(
-                    label: 'Target',
-                    value: '${_targetIntake.round()} kcal',
-                    subtitle: targetLabel,
-                    accent: targetColor,
-                  ),
-                ],
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF2A2A4A)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Average Intake',
+                        style: TextStyle(
+                          color: Color(0xFF8A8ACC),
+                          fontSize: 12,
+                        )),
+                    const SizedBox(height: 12),
+                    Text('${_cycleAverage.round()} kcal',
+                        style: const TextStyle(
+                          color: kPurple,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        )),
+                    const SizedBox(height: 6),
+                    const Text('Current cycle average',
+                        style: TextStyle(
+                          color: Color(0xFF6D6E8B),
+                          fontSize: 12,
+                        )),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
               Container(
@@ -456,13 +579,39 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: _buildWeightRow('Start Weight', '$_startWeight kg'),
+                          child: _buildWeightRow('Start Weight', _startWeightLabel),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
-                          child: _buildWeightRow('Current Weight', '$_currentWeight kg'),
+                          child: _buildWeightRow('Current Weight', _currentWeightLabel),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 18),
+                    Text('Today\'s Weight',
+                        style: const TextStyle(
+                          color: Color(0xFF8A8ACC),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        )),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _weightCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(color: Colors.white, fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: '0.0',
+                        hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
+                        filled: true,
+                        fillColor: kCard2,
+                        suffixText: 'kg',
+                        suffixStyle: const TextStyle(color: Color(0xFF8A8ACC), fontSize: 13),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text('Target Day',
@@ -493,16 +642,16 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text('Difference',
+                            children: [
+                              const Text('Difference',
                                   style: TextStyle(
                                     color: Color(0xFF8A8ACC),
                                     fontSize: 12,
                                   )),
-                              SizedBox(height: 8),
-                              Text('-0.4 kg',
+                              const SizedBox(height: 8),
+                              Text(_weightDifferenceLabel,
                                   style: TextStyle(
-                                    color: kCyan,
+                                    color: _weightDifferenceLabel.startsWith('-') ? kCyan : kOrange,
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
                                   )),
@@ -519,18 +668,18 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                               const SizedBox(height: 8),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Text('41.5kg',
-                                      style: TextStyle(
+                                children: [
+                                  Text(_startWeightLabel,
+                                      style: const TextStyle(
                                         color: Color(0xFFB0B1D7),
                                         fontWeight: FontWeight.w600,
                                       )),
-                                  SizedBox(width: 6),
-                                  Icon(Icons.arrow_downward_rounded,
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.arrow_downward_rounded,
                                       color: kCyan, size: 18),
-                                  SizedBox(width: 6),
-                                  Text('41.1kg',
-                                      style: TextStyle(
+                                  const SizedBox(width: 6),
+                                  Text(_currentWeightLabel,
+                                      style: const TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.w700,
                                       )),
