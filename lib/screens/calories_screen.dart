@@ -588,32 +588,68 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    Text('Today\'s Weight',
-                        style: const TextStyle(
-                          color: Color(0xFF8A8ACC),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        )),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _weightCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(color: Colors.white, fontSize: 15),
-                      decoration: InputDecoration(
-                        hintText: '0.0',
-                        hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
-                        filled: true,
-                        fillColor: kCard2,
-                        suffixText: 'kg',
-                        suffixStyle: const TextStyle(color: Color(0xFF8A8ACC), fontSize: 13),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    if (_currentDay == 1 || _currentDay == _targetDay)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Today\'s Weight',
+                              style: const TextStyle(
+                                color: Color(0xFF8A8ACC),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              )),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _weightCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            style: const TextStyle(color: Colors.white, fontSize: 15),
+                            decoration: InputDecoration(
+                              hintText: '0.0',
+                              hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
+                              filled: true,
+                              fillColor: kCard2,
+                              suffixText: 'kg',
+                              suffixStyle: const TextStyle(color: Color(0xFF8A8ACC), fontSize: 13),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                borderSide: BorderSide.none,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Weight Tracking',
+                              style: const TextStyle(
+                                color: Color(0xFF8A8ACC),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              )),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: kCard2,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              'Weight tracking is available on Days 1 & $_targetDay',
+                              style: const TextStyle(
+                                color: Color(0xFF8A8ACC),
+                                fontSize: 13,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
                     Text('Target Day',
                         style: const TextStyle(
                           color: Color(0xFF8A8ACC),
