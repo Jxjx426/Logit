@@ -1,7 +1,7 @@
 class RunLog {
   final String id;
   final double distanceInKm;
-  final int durationInMinutes;
+  final int durationInSeconds;
   final String pace;
   final int avgHeartRate;
   final DateTime date;
@@ -9,7 +9,7 @@ class RunLog {
   RunLog({
     required this.id,
     required this.distanceInKm,
-    required this.durationInMinutes,
+    required this.durationInSeconds,
     required this.pace,
     required this.avgHeartRate,
     required this.date,

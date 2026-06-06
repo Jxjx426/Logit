@@ -71,11 +71,13 @@ class CosmicInputField extends StatelessWidget {
   final String label;
   final String emoji;
   final String hint;
+  final TextInputType? keyboardType;
   const CosmicInputField({
     required this.controller,
     required this.label,
     required this.emoji,
     required this.hint,
+    this.keyboardType,
   });
 
   @override
@@ -91,7 +93,7 @@ class CosmicInputField extends StatelessWidget {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
-          keyboardType:
+          keyboardType: keyboardType ??
               const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(color: Colors.white, fontSize: 15),
           decoration: InputDecoration(

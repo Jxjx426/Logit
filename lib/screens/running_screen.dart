@@ -48,19 +48,32 @@ class _RunningScreenState extends State<RunningScreen> {
         .fold(0.0, (s, r) => s + r.distanceInKm);
   }
 
-  String _calcPace(double distanceKm, int durationMinutes) {
-    if (distanceKm <= 0) return '--:--';
-    final secondsPerKm = (durationMinutes * 60) / distanceKm;
+  String _calcPace(double distanceKm, int durationSeconds) {
+    if (distanceKm <= 0 || durationSeconds <= 0) return '--:--';
+  
+    // 直接用总秒数除以公里数，得到每公里需要多少秒
+    final secondsPerKm = durationSeconds / distanceKm;
+    
     final mins = secondsPerKm ~/ 60;
     final secs = (secondsPerKm % 60).round();
+    
     return "${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}";
   }
 
   void _showRunSheet({RunLog? editing}) {
     final distCtrl = TextEditingController(
         text: editing != null ? editing.distanceInKm.toString() : '');
-    final durCtrl = TextEditingController(
-        text: editing != null ? editing.durationInMinutes.toString() : '');
+    
+    // Convert total minutes to MM:SS format
+    final durationSeconds = editing?.durationInSeconds ?? 0;
+    String durationString = '';
+    if (editing != null && durationSeconds > 0) {
+      final m = durationSeconds ~/ 60;
+      final s = durationSeconds % 60;
+      durationString = "${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}";
+    }
+
+    final durCtrl = TextEditingController(text: durationString);
     final hrCtrl = TextEditingController(
         text: editing != null ? editing.avgHeartRate.toString() : '');
     final notesCtrl = TextEditingController();
@@ -169,9 +182,10 @@ class _RunningScreenState extends State<RunningScreen> {
                     Expanded(
                       child: CosmicInputField(
                           controller: durCtrl,
-                          label: '时长 (min)',
+                          label: '时长 (MM:SS)',
                           emoji: '⏱️',
-                          hint: '30'),
+                          hint: '30:45',
+                          keyboardType: TextInputType.number),
                     ),
                   ],
                 ),
@@ -225,18 +239,35 @@ class _RunningScreenState extends State<RunningScreen> {
                       onPressed: () async {
                         final dist =
                             double.tryParse(distCtrl.text.trim()) ?? 0;
-                        final dur = int.tryParse(durCtrl.text.trim()) ?? 0;
+                        
+                        // Parse MM:SS format to total minutes
+                        int totalSeconds = 0;
+                        final durText = durCtrl.text.trim();
+
+                        if (durText.contains(':')) {
+                          final parts = durText.split(':');
+                          if (parts.length == 2) {
+                            final minutes = int.tryParse(parts[0]) ?? 0;
+                            final seconds = int.tryParse(parts[1]) ?? 0;
+                            totalSeconds = (minutes * 60) + seconds; // 换算成总秒数
+                          }
+                        } else {
+                          // 兼容防呆：如果用户只输入了纯数字，视为分钟
+                          final minutes = int.tryParse(durText) ?? 0;
+                          totalSeconds = minutes * 60;
+                        }
+
                         final hr = int.tryParse(hrCtrl.text.trim()) ?? 0;
-                        if (dist <= 0 || dur <= 0) return;
+                        if (dist <= 0 || totalSeconds <= 0) return;
  
-                        final pace = _calcPace(dist, dur);
+                        final pace = _calcPace(dist, totalSeconds);
                         final log = RunLog(
                           id: editing?.id ??
                               DateTime.now()
                                   .millisecondsSinceEpoch
                                   .toString(),
                           distanceInKm: dist,
-                          durationInMinutes: dur,
+                          durationInSeconds: totalSeconds,
                           pace: '$pace /km',
                           avgHeartRate: hr,
                           date: selectedDate,
@@ -496,6 +527,13 @@ class _RunCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dateLabel =
         DateFormat('d MMM yyyy  •  EEEE').format(runLog.date);
+    // 格式化时长显示
+    final int totalSecs = runLog.durationInSeconds;
+    final int mins = totalSecs ~/ 60;
+    final int secs = totalSecs % 60;
+    // 变成 "05:30" 这样的格式
+    final durationLabel = "${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}";
+  
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -556,7 +594,7 @@ class _RunCard extends StatelessWidget {
                     unit: 'km', label: '距离', color: kCyan),
                 _divider(),
                 StatCell(emoji: '⏱️',
-                    value: '${runLog.durationInMinutes}',
+                    value: durationLabel,
                     unit: 'min', label: '时长', color: kPurple),
                 _divider(),
                 StatCell(emoji: '⚡',

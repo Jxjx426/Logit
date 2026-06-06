@@ -148,7 +148,7 @@ class Transaction {
 class RunLog {
   final String id;
   final double distanceInKm;
-  final int durationInMinutes;
+  final int durationInSeconds;
   final String pace;  // Calculated automatically
   final int avgHeartRate;
   final DateTime date;

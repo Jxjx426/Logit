@@ -27,7 +27,7 @@ class DbConstants {
 
   // 跑步表列
   static const String colDistance = 'distanceInKm';
-  static const String colDuration = 'durationInMinutes';
+  static const String colDuration = 'durationInSeconds';
   static const String colPace = 'pace';
   static const String colHeartRate = 'avgHeartRate';
 
@@ -246,7 +246,7 @@ class DatabaseHelper {
       {
         DbConstants.colId: log.id,
         DbConstants.colDistance: log.distanceInKm,
-        DbConstants.colDuration: log.durationInMinutes,
+        DbConstants.colDuration: log.durationInSeconds,
         DbConstants.colPace: log.pace,
         DbConstants.colHeartRate: log.avgHeartRate,
         DbConstants.colDate: log.date.toIso8601String(),
@@ -262,7 +262,7 @@ class DatabaseHelper {
     return maps.map((m) => RunLog(
       id: m[DbConstants.colId] as String,
       distanceInKm: m[DbConstants.colDistance] as double,
-      durationInMinutes: m[DbConstants.colDuration] as int,
+      durationInSeconds: m[DbConstants.colDuration] as int,
       pace: m[DbConstants.colPace] as String,
       avgHeartRate: m[DbConstants.colHeartRate] as int,
       date: DateTime.parse(m[DbConstants.colDate] as String),
@@ -275,7 +275,7 @@ class DatabaseHelper {
       DbConstants.tableRunLogs,
       {
         DbConstants.colDistance: log.distanceInKm,
-        DbConstants.colDuration: log.durationInMinutes,
+        DbConstants.colDuration: log.durationInSeconds,
         DbConstants.colPace: log.pace,
         DbConstants.colHeartRate: log.avgHeartRate,
         DbConstants.colDate: log.date.toIso8601String(),
