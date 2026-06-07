@@ -15,11 +15,10 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   final _lunchCtrl = TextEditingController();
   final _dinnerCtrl = TextEditingController();
   final _snackCtrl = TextEditingController();
+  final _weightCtrl = TextEditingController();
 
   final int _cycleLength = 10;
   final int _targetDay = 10;
-
-  final _weightCtrl = TextEditingController();
 
   List<CalorieRecord> _records = [];
   CalorieRecord? _todayRecord;
@@ -43,15 +42,15 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     super.dispose();
   }
 
-  bool _datesEqual(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
+  bool _datesEqual(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<void> _loadCalorieRecords() async {
     final data = await DatabaseHelper.instance.getAllCalorieRecords();
     setState(() {
       _records = data;
-      final todayMatch = _records.where((record) => _datesEqual(record.date, _today)).toList();
+      final todayMatch =
+          _records.where((r) => _datesEqual(r.date, _today)).toList();
       _todayRecord = todayMatch.isNotEmpty ? todayMatch.first : null;
       _syncTodayControllers();
     });
@@ -63,11 +62,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       _lunchCtrl.text = _todayRecord!.lunch.toStringAsFixed(0);
       _dinnerCtrl.text = _todayRecord!.dinner.toStringAsFixed(0);
       _snackCtrl.text = _todayRecord!.snack.toStringAsFixed(0);
-      if (_todayRecord!.weight != null) {
-        _weightCtrl.text = _todayRecord!.weight!.toStringAsFixed(1);
-      } else {
-        _weightCtrl.clear();
-      }
+      _weightCtrl.text = _todayRecord!.weight != null
+          ? _todayRecord!.weight!.toStringAsFixed(1)
+          : '';
     } else {
       _breakfastCtrl.clear();
       _lunchCtrl.clear();
@@ -77,65 +74,57 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     }
   }
 
-  double _valueFrom(TextEditingController controller) {
-    return double.tryParse(controller.text.trim()) ?? 0;
-  }
+  double _valueFrom(TextEditingController c) =>
+      double.tryParse(c.text.trim()) ?? 0;
 
-  double get _todayTotal {
-    return _valueFrom(_breakfastCtrl) +
-        _valueFrom(_lunchCtrl) +
-        _valueFrom(_dinnerCtrl) +
-        _valueFrom(_snackCtrl);
-  }
+  double get _todayTotal =>
+      _valueFrom(_breakfastCtrl) +
+      _valueFrom(_lunchCtrl) +
+      _valueFrom(_dinnerCtrl) +
+      _valueFrom(_snackCtrl);
 
   List<CalorieRecord> get _currentCycleRecords {
     final cycleStartIndex = (_records.length ~/ _cycleLength) * _cycleLength;
     return _records.skip(cycleStartIndex).take(_cycleLength).toList();
   }
 
-  int get _currentCycle {
-    return (_records.length ~/ _cycleLength) + 1;
-  }
+  int get _currentCycle => (_records.length ~/ _cycleLength) + 1;
 
   int get _currentDay {
     final currentCycle = _currentCycleRecords;
     if (currentCycle.isEmpty) return 1;
     if (_todayRecord != null) {
-      final todayIndex = currentCycle.indexWhere((record) => _datesEqual(record.date, _today));
-      return todayIndex >= 0 ? todayIndex + 1 : currentCycle.length;
+      final idx = currentCycle
+          .indexWhere((r) => _datesEqual(r.date, _today));
+      return idx >= 0 ? idx + 1 : currentCycle.length;
     }
     if (currentCycle.length >= _cycleLength) return 1;
     return currentCycle.length + 1;
   }
 
   double get _cycleAverage {
-    final currentCycle = _currentCycleRecords;
-    if (currentCycle.isEmpty) return 0;
-    final total = currentCycle.fold(0.0, (sum, record) => sum + record.total);
-    return total / currentCycle.length;
+    final c = _currentCycleRecords;
+    if (c.isEmpty) return 0;
+    return c.fold(0.0, (s, r) => s + r.total) / c.length;
   }
 
   bool get _hasCalorieHistory => _records.isNotEmpty;
 
   String get _startWeightLabel {
-    final currentCycle = _currentCycleRecords;
-    final weightRecords = currentCycle.where((r) => r.weight != null).toList();
-    if (weightRecords.isEmpty) return '--';
-    return '${weightRecords.first.weight!.toStringAsFixed(1)} kg';
+    final w = _currentCycleRecords.where((r) => r.weight != null).toList();
+    return w.isEmpty ? '--' : '${w.first.weight!.toStringAsFixed(1)} kg';
   }
 
   String get _currentWeightLabel {
-    final weightRecords = _records.where((r) => r.weight != null).toList();
-    if (weightRecords.isEmpty) return '--';
-    return '${weightRecords.last.weight!.toStringAsFixed(1)} kg';
+    final w = _records.where((r) => r.weight != null).toList();
+    return w.isEmpty ? '--' : '${w.last.weight!.toStringAsFixed(1)} kg';
   }
 
   String get _weightDifferenceLabel {
-    final currentWeight = _records.where((r) => r.weight != null).map((r) => r.weight!).toList();
-    if (currentWeight.length < 2) return '--';
-    final start = currentWeight.first;
-    final current = currentWeight.last;
-    final diff = current - start;
+    final weights =
+        _records.where((r) => r.weight != null).map((r) => r.weight!).toList();
+    if (weights.length < 2) return '--';
+    final diff = weights.last - weights.first;
     final prefix = diff >= 0 ? '+' : '-';
     return '$prefix${diff.abs().toStringAsFixed(1)} kg';
   }
@@ -143,12 +132,20 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   List<_CycleSummary> get _historyItems {
     final cycleCount = (_records.length + _cycleLength - 1) ~/ _cycleLength;
     return List.generate(cycleCount, (index) {
-      final chunk = _records.skip(index * _cycleLength).take(_cycleLength).toList();
-      final weightRecords = chunk.where((record) => record.weight != null).toList();
-      final startWeight = weightRecords.isNotEmpty ? '${weightRecords.first.weight!.toStringAsFixed(1)}kg' : '--';
-      final endWeight = weightRecords.isNotEmpty ? '${weightRecords.last.weight!.toStringAsFixed(1)}kg' : '--';
-      final average = chunk.isEmpty ? 0 : (chunk.fold(0.0, (sum, record) => sum + record.total) / chunk.length).round();
-      final isCurrentCycle = index == cycleCount - 1 && chunk.length < _cycleLength;
+      final chunk =
+          _records.skip(index * _cycleLength).take(_cycleLength).toList();
+      final weightRecords = chunk.where((r) => r.weight != null).toList();
+      final startWeight = weightRecords.isNotEmpty
+          ? '${weightRecords.first.weight!.toStringAsFixed(1)}kg'
+          : '--';
+      final endWeight = weightRecords.isNotEmpty
+          ? '${weightRecords.last.weight!.toStringAsFixed(1)}kg'
+          : '--';
+      final average = chunk.isEmpty
+          ? 0
+          : (chunk.fold(0.0, (s, r) => s + r.total) / chunk.length).round();
+      final isCurrentCycle =
+          index == cycleCount - 1 && chunk.length < _cycleLength;
       return _CycleSummary(
         title: 'Cycle #${index + 1}',
         startWeight: isCurrentCycle ? 'In Progress' : startWeight,
@@ -159,6 +156,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     });
   }
 
+  /// ✅ 修复：weight == null 也纳入删除条件判断
   Future<void> _saveTodayRecord() async {
     final breakfast = _valueFrom(_breakfastCtrl);
     final lunch = _valueFrom(_lunchCtrl);
@@ -167,19 +165,23 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     final weight = double.tryParse(_weightCtrl.text.trim());
     final total = breakfast + lunch + dinner + snack;
 
-    if (breakfast == 0 && lunch == 0 && dinner == 0 && snack == 0) {
+    // 卡路里和体重都没填才删除
+    if (breakfast == 0 &&
+        lunch == 0 &&
+        dinner == 0 &&
+        snack == 0 &&
+        weight == null) {
       if (_todayRecord != null) {
         await DatabaseHelper.instance.deleteCalorieRecord(_todayRecord!.id);
+        setState(() => _todayRecord = null);
       }
-      setState(() {
-        _todayRecord = null;
-      });
       await _loadCalorieRecords();
       return;
     }
 
     final record = CalorieRecord(
-      id: _todayRecord?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      id: _todayRecord?.id ??
+          DateTime.now().millisecondsSinceEpoch.toString(),
       date: _today,
       breakfast: breakfast,
       lunch: lunch,
@@ -196,6 +198,16 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     }
 
     await _loadCalorieRecords();
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ Saved!'),
+          duration: Duration(seconds: 1),
+          backgroundColor: Color(0xFF6A1B9A),
+        ),
+      );
+    }
   }
 
   void _openHistorySheet() {
@@ -206,48 +218,42 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.only(top: 12, left: 20, right: 20, bottom: 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: kBorder,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+      builder: (context) => Padding(
+        padding:
+            const EdgeInsets.only(top: 12, left: 20, right: 20, bottom: 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: kBorder,
+                borderRadius: BorderRadius.circular(10),
               ),
-              const SizedBox(height: 20),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Cycle History',
+            ),
+            const SizedBox(height: 20),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Cycle History',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _historyItems.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 14),
+                itemBuilder: (context, index) =>
+                    _HistoryCard(item: _historyItems[index]),
               ),
-              const SizedBox(height: 16),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: _historyItems.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 14),
-                  itemBuilder: (context, index) {
-                    final item = _historyItems[index];
-                    return _HistoryCard(item: item);
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -282,7 +288,8 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType:
+              const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(color: Colors.white, fontSize: 15),
           decoration: InputDecoration(
             hintText: '0',
@@ -304,22 +311,27 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Auto-reload when date changes
-    if (_lastLoadedDate == null || !_datesEqual(_lastLoadedDate!, _today)) {
+    if (_lastLoadedDate == null ||
+        !_datesEqual(_lastLoadedDate!, _today)) {
       _lastLoadedDate = _today;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _loadCalorieRecords();
       });
     }
 
+    final canTrackWeight =
+        _currentDay == 1 || _currentDay == _targetDay;
+
     return Scaffold(
       backgroundColor: kBg,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              /// 标题行
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -351,12 +363,15 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: kBorder),
                       ),
-                      child: const Text('📜', style: TextStyle(fontSize: 22)),
+                      child: const Text('📜',
+                          style: TextStyle(fontSize: 22)),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 22),
+
+              /// Cycle 进度卡
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -392,12 +407,14 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                                 )),
                           ],
                         ),
-                        Text('${(_currentDay / _cycleLength * 100).round()}%',
-                            style: const TextStyle(
-                              color: kCyan,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            )),
+                        Text(
+                          '${(_currentDay / _cycleLength * 100).round()}%',
+                          style: const TextStyle(
+                            color: kCyan,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -406,6 +423,8 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+
+              /// 今日卡路里输入卡
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -421,7 +440,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Today\'s Intake',
+                    const Text("Today's Intake",
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 20,
@@ -436,11 +455,11 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                     const SizedBox(height: 16),
                     _buildInputField('Snack', _snackCtrl),
                     const SizedBox(height: 24),
+
+                    /// 总计显示
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 18,
-                      ),
+                          horizontal: 18, vertical: 18),
                       decoration: BoxDecoration(
                         color: const Color(0xFF12132A),
                         borderRadius: BorderRadius.circular(20),
@@ -463,6 +482,8 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
+
+                    /// 保存卡路里按钮
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -475,7 +496,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                           ),
                         ),
                         child: Text(
-                          _todayRecord != null ? 'Update today\'s intake' : 'Save today\'s intake',
+                          _todayRecord != null
+                              ? "Update today's intake"
+                              : "Save today's intake",
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 15,
@@ -488,8 +511,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+
+              /// 空状态提示
               if (!_hasCalorieHistory) ...[
-                const SizedBox(height: 24),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 38),
@@ -519,8 +543,10 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 24),
               ],
-              const SizedBox(height: 24),
+
+              /// 平均摄入卡
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
@@ -558,6 +584,8 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+
+              /// 体重进度卡
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -579,77 +607,100 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: _buildWeightRow('Start Weight', _startWeightLabel),
-                        ),
+                            child: _buildWeightRow(
+                                'Start Weight', _startWeightLabel)),
                         const SizedBox(width: 14),
                         Expanded(
-                          child: _buildWeightRow('Current Weight', _currentWeightLabel),
-                        ),
+                            child: _buildWeightRow(
+                                'Current Weight', _currentWeightLabel)),
                       ],
                     ),
                     const SizedBox(height: 18),
-                    if (_currentDay == 1 || _currentDay == _targetDay)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Today\'s Weight',
-                              style: const TextStyle(
-                                color: Color(0xFF8A8ACC),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              )),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _weightCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            style: const TextStyle(color: Colors.white, fontSize: 15),
-                            decoration: InputDecoration(
-                              hintText: '0.0',
-                              hintStyle: const TextStyle(color: Color(0xFF5A5A8A)),
-                              filled: true,
-                              fillColor: kCard2,
-                              suffixText: 'kg',
-                              suffixStyle: const TextStyle(color: Color(0xFF8A8ACC), fontSize: 13),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide.none,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                            ),
+
+                    /// ✅ 体重输入区（Day 1 或 Day 10 才显示输入框）
+                    if (canTrackWeight) ...[
+                      const Text('Today\'s Weight',
+                          style: TextStyle(
+                            color: Color(0xFF8A8ACC),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          )),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _weightCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 15),
+                        decoration: InputDecoration(
+                          hintText: '0.0',
+                          hintStyle:
+                              const TextStyle(color: Color(0xFF5A5A8A)),
+                          filled: true,
+                          fillColor: kCard2,
+                          suffixText: 'kg',
+                          suffixStyle: const TextStyle(
+                              color: Color(0xFF8A8ACC), fontSize: 13),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
                           ),
-                          const SizedBox(height: 16),
-                        ],
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Weight Tracking',
-                              style: const TextStyle(
-                                color: Color(0xFF8A8ACC),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              )),
-                          const SizedBox(height: 8),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: kCard2,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      /// ✅ 独立的 Save Weight 按钮
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _saveTodayRecord,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1A237E),
+                            shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: Text(
-                              'Weight tracking is available on Days 1 & $_targetDay',
-                              style: const TextStyle(
-                                color: Color(0xFF8A8ACC),
-                                fontSize: 13,
-                              ),
-                              textAlign: TextAlign.center,
+                          ),
+                          child: const Text(
+                            'Save Weight',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                        ],
+                        ),
                       ),
+                      const SizedBox(height: 16),
+                    ] else ...[
+                      const Text('Weight Tracking',
+                          style: TextStyle(
+                            color: Color(0xFF8A8ACC),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          )),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: kCard2,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          'Weight tracking is available on Days 1 & $_targetDay',
+                          style: const TextStyle(
+                            color: Color(0xFF8A8ACC),
+                            fontSize: 13,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
                     Text('Target Day',
                         style: const TextStyle(
                           color: Color(0xFF8A8ACC),
@@ -663,11 +714,16 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                           fontWeight: FontWeight.bold,
                         )),
                     const SizedBox(height: 20),
+
+                    /// 差值卡
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF161839), Color(0xFF13131F)],
+                          colors: [
+                            Color(0xFF161839),
+                            Color(0xFF13131F)
+                          ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -685,12 +741,17 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                                     fontSize: 12,
                                   )),
                               const SizedBox(height: 8),
-                              Text(_weightDifferenceLabel,
-                                  style: TextStyle(
-                                    color: _weightDifferenceLabel.startsWith('-') ? kCyan : kOrange,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  )),
+                              Text(
+                                _weightDifferenceLabel,
+                                style: TextStyle(
+                                  color:
+                                      _weightDifferenceLabel.startsWith('-')
+                                          ? kCyan
+                                          : kOrange,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ),
                           Column(
@@ -711,8 +772,10 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                                         fontWeight: FontWeight.w600,
                                       )),
                                   const SizedBox(width: 6),
-                                  const Icon(Icons.arrow_downward_rounded,
-                                      color: kCyan, size: 18),
+                                  const Icon(
+                                      Icons.arrow_downward_rounded,
+                                      color: kCyan,
+                                      size: 18),
                                   const SizedBox(width: 6),
                                   Text(_currentWeightLabel,
                                       style: const TextStyle(
@@ -784,7 +847,8 @@ class _HistoryCard extends StatelessWidget {
                       fontWeight: FontWeight.bold)),
               if (item.inProgress)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: const Color(0xFF2A304C),
                     borderRadius: BorderRadius.circular(14),
@@ -801,23 +865,16 @@ class _HistoryCard extends StatelessWidget {
           const SizedBox(height: 16),
           if (!item.inProgress) ...[
             Text('${item.startWeight} → ${item.endWeight}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                )),
+                style: const TextStyle(color: Colors.white, fontSize: 14)),
             const SizedBox(height: 10),
             Text('Average Intake: ${item.averageIntake}',
                 style: const TextStyle(
-                  color: Color(0xFF8A8ACC),
-                  fontSize: 13,
-                )),
+                    color: Color(0xFF8A8ACC), fontSize: 13)),
           ] else ...[
             const Text('Keep going — this cycle is still unfolding.',
                 style: TextStyle(
-                  color: Color(0xFF8A8ACC),
-                  fontSize: 13,
-                )),
-          ]
+                    color: Color(0xFF8A8ACC), fontSize: 13)),
+          ],
         ],
       ),
     );
