@@ -185,7 +185,7 @@ class _RunningScreenState extends State<RunningScreen> {
                           label: '时长 (MM:SS)',
                           emoji: '⏱️',
                           hint: '30:45',
-                          keyboardType: TextInputType.number),
+                          keyboardType: TextInputType.text),
                     ),
                   ],
                 ),
@@ -239,7 +239,7 @@ class _RunningScreenState extends State<RunningScreen> {
                       onPressed: () async {
                         final dist =
                             double.tryParse(distCtrl.text.trim()) ?? 0;
-                        
+
                         // Parse MM:SS format to total minutes
                         int totalSeconds = 0;
                         final durText = durCtrl.text.trim();

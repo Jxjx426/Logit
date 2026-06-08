@@ -133,9 +133,6 @@ class DatabaseHelper {
     await db.execute('CREATE INDEX idx_run_date ON ${DbConstants.tableRunLogs} (${DbConstants.colDate})');
 
     // 如果初始化时的目标版本已经大于等于 2，触发增量创建
-    if (version >= 2) {
-      await _createCalorieTable(db);
-    }
   }
 
   // 独立出卡路里表的创建语句，方便多处复用
