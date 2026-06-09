@@ -83,8 +83,6 @@ class DatabaseHelper {
         developer.log('备份失败: $copyError', name: 'DatabaseHelper');
       }
 
-      // 删除损坏的数据库并重新创建
-      await deleteDatabase(path);
       return await openDatabase(
         path, 
         version: DbConstants.dbVersion, 
