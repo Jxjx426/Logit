@@ -9,7 +9,7 @@ import 'package:logit/models/run_log.dart';
 /// 数据库常量定义：集中管理所有表名和列名，防止拼写错误
 class DbConstants {
   static const String dbName = 'logit.db';
-  static const int dbVersion = 2;
+  static const int dbVersion = 3;
 
   // 表名
   static const String tableTransactions = 'transactions';
@@ -159,10 +159,21 @@ class DatabaseHelper {
       await _createCalorieTable(db);
     }
     
-    /* if (oldVersion < 3) {
-       // 未来版本 3 的升级 SQL
-    }
-    */
+     if (oldVersion < 3) {
+    // 重建 run_logs 表，修复 durationInSeconds 列名
+    await db.execute('DROP TABLE IF EXISTS run_logs');
+    await db.execute('''
+      CREATE TABLE ${DbConstants.tableRunLogs} (
+        ${DbConstants.colId} TEXT PRIMARY KEY,
+        ${DbConstants.colDistance} REAL NOT NULL,
+        ${DbConstants.colDuration} INTEGER NOT NULL,
+        ${DbConstants.colPace} TEXT NOT NULL,
+        ${DbConstants.colHeartRate} INTEGER NOT NULL,
+        ${DbConstants.colDate} TEXT NOT NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX idx_run_date ON ${DbConstants.tableRunLogs} (${DbConstants.colDate})');
+     }
   }
 
   // ==========================================
