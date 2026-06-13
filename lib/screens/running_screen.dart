@@ -271,6 +271,7 @@ class _RunningScreenState extends State<RunningScreen> {
                           pace: '$pace /km',
                           avgHeartRate: hr,
                           date: selectedDate,
+                          notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
                         );
  
                         if (editing != null) {

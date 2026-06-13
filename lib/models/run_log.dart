@@ -5,6 +5,7 @@ class RunLog {
   final String pace;
   final int avgHeartRate;
   final DateTime date;
+  final String? notes;
 
   RunLog({
     required this.id,
@@ -13,5 +14,6 @@ class RunLog {
     required this.pace,
     required this.avgHeartRate,
     required this.date,
+    this.notes,
   });
 }
