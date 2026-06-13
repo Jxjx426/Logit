@@ -12,8 +12,9 @@
 
 ## ✨ Key Features
 
-- **💰 Finance Ledger:** A minimalist cashflow journal utilizing clean list architectures, localized currency formatting, and category-specific iconography (Food, Transport, Shopping, etc.) for rapid manual entry.
-- **🏃‍♂️ Cardio Logs:** A beautifully organized grid/row card layout tailored for runners to inspect crucial training metrics such as distance, duration, average heart rate, and calculated pace.
+- [cite_start]**💰 Finance Ledger:** A minimalist cashflow journal utilizing clean list architectures, localized currency formatting, and category-specific iconography (Food, Transport, Shopping, etc.) for rapid manual entry.
+- [cite_start]**🏃‍♂️ Cardio Logs:** A beautifully organized grid/row card layout tailored for runners to inspect crucial training metrics such as distance, duration, average heart rate, and calculated pace.
+- [cite_start]**🥗 Calorie Tracker & Weight Cycle:** Track daily meals (Breakfast, Lunch, Dinner, Snacks) and body weight over configurable 10-day cycles[cite: 3, 24, 25]. [cite_start]Provides automated multi-day period averages and progress metrics to establish sustainable nutritional pacing[cite: 35].
 - **🎨 Modern Dark Aesthetic:** An elegant Material 3 dark-themed interface accented with high-contrast Mint Green (representing financial rationality) and Neon Orange (representing athletic energy).
 
 ---
@@ -41,14 +42,15 @@ The app uses a **centralized theme system** for consistency and maintainability:
 lib/
 ├── main.dart                        # App entry point, global themes, and Main Shell navigation
 ├── screens/                         # Core presentation views
-│   ├── home_screen.dart             # Page 1: Central Dashboard View
-│   ├── finance_screen.dart          # Page 2: Transaction Ledger View (Under Dev)
-│   └── running_screen.dart          # Page 3: Running Logs View (Under Dev)
+│   ├── calories_screen.dart         # Page 1: Calorie Log & Weight Tracking Dashboard View
+│   ├── finance_screen.dart          # Page 2: Transaction Ledger View
+│   └── running_screen.dart          # Page 3: Running Logs View
 ├── models/                          # Data structural classes
-│   ├── transaction.dart 
-│   └── run_log.dart 
+│   ├── calorie_record.dart          # Calorie and weight logs
+│   ├── transaction.dart             # Cashflow entry logs
+│   └── run_log.dart                 # Cardio performance logs
 ├── database/                        # Local database & persistence
-│   └── database_helper.dart
+│   └── database_helper.dart         # SQLite persistence management & multi-table setup
 ├── theme/                           # Global design systems & color palettes
 │   ├── colors.dart                  # All color constants & gradients
 │   ├── theme.dart                   # Central theme export file
@@ -96,9 +98,10 @@ flutter run
 
 - **[x] Phase 3 (Running Module):** Metrics-driven run log cards displaying distance, duration, pace, and heart rate with persistent data storage.
 
-- **[ ] Phase 4 (Advanced Analytics):** Cross-functional insights dashboard combining finance & fitness data, stress correlation analysis, and achievement badges.
+- **[x] Phase 4 (Calorie & Weight Tracker):** Implementation of full meal tracking breakdown, local weight monitoring, and a cyclical 10-day breakdown logic with a historic dashboard overview sheet.
 
-- **[ ] Phase 5 (Social Features):** User profiles, activity sharing, and community challenges (future enhancement).
+- **[ ] Phase 5 (Advanced Analytics):** Cross-functional insights dashboard combining finance & fitness data, stress correlation analysis, and achievement badges.
+
 
 ---
 
@@ -117,6 +120,13 @@ flutter run
 3. Enter distance (km), duration (minutes), and average heart rate
 4. The app automatically calculates your pace (/km)
 5. View all runs with key metrics on beautiful metric cards
+
+### Calorie Tracker & Weight Monitor
+1. Navigate to the Calorie tab (first icon in bottom navigation).  
+2. Input fields are readily accessible to quickly update calories for your meals (Breakfast, Lunch, Dinner, Snacks) along with current Weight (kg).  
+3. Tap Save to update or create today's entry dynamically via the local repository.  
+4. Track your cyclical habits via the Progress Dot Metrics indicator showing your progress in your current 10-day cycle.  
+5. Tap the history indicator to slide up a clean Cycle History bottom sheet to inspect historical cycle trends, starting/ending weights, and daily average caloric intake over previous cycles. 
 
 ### Theme Customization
 To modify colors globally, edit `lib/theme/colors.dart`:
@@ -152,6 +162,31 @@ class RunLog {
   final String pace;  // Calculated automatically
   final int avgHeartRate;
   final DateTime date;
+}
+```
+
+### Calories Record
+``` dart
+class CalorieRecord {
+  final String id;
+  final DateTime date;
+  final double breakfast;
+  final double lunch;
+  final double dinner;
+  final double snack;
+  final double total;
+  final double? weight;
+
+  CalorieRecord({
+    required this.id,
+    required this.date,
+    required this.breakfast,
+    required this.lunch,
+    required this.dinner,
+    required this.snack,
+    required this.total,
+    this.weight,
+  });
 }
 ```
 
@@ -231,15 +266,4 @@ flutter build ios
 ```
 
 ---
-
-## 📝 Notes for Future Development
-
-- **Database:** Currently uses SQLite via `database_helper.dart` for local persistence
-- **Performance:** App is optimized for smooth 60fps rendering on modern devices
-- **Accessibility:** Dark theme reduces eye strain; consider adding font size settings in future phases
-- **Scalability:** Current architecture supports easy addition of new features and screens
-
----
 **Chiu Jing Xian**- Software Engineering Student at Asia Pacific University (APU)
-
-Feel free to drop a Star 🌟 or submit a Pull Request to help squash some cortisol!
