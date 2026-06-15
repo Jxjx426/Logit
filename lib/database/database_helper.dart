@@ -30,6 +30,7 @@ class DbConstants {
   static const String colDuration = 'durationInSeconds';
   static const String colPace = 'pace';
   static const String colHeartRate = 'avgHeartRate';
+  static const String colNotes = 'notes';
 
   // 卡路里表列
   static const String colBreakfast = 'breakfast';
@@ -119,7 +120,8 @@ class DatabaseHelper {
         ${DbConstants.colDuration} INTEGER NOT NULL,
         ${DbConstants.colPace} TEXT NOT NULL,
         ${DbConstants.colHeartRate} INTEGER NOT NULL,
-        ${DbConstants.colDate} TEXT NOT NULL
+        ${DbConstants.colDate} TEXT NOT NULL,
+        ${DbConstants.colNotes} TEXT
       )
     ''');
 
@@ -152,15 +154,10 @@ class DatabaseHelper {
 
   // 5. 增量版本升级逻辑：清晰、安全、可预测
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
-    developer.log('数据库升级中: v$oldVersion -> v$newVersion', name: 'DatabaseHelper');
-    
-    // 使用逐步迭代法，如果未来有 v3, v4，只需继续往下写 if 即可，老用户绝不会漏掉步骤
-    if (oldVersion < 2) {
-      await _createCalorieTable(db);
-    }
-    
-     if (oldVersion < 3) {
-    // 重建 run_logs 表，修复 durationInSeconds 列名
+  if (oldVersion < 2) {
+    await _createCalorieTable(db);
+  }
+  if (oldVersion < 3) {
     await db.execute('DROP TABLE IF EXISTS run_logs');
     await db.execute('''
       CREATE TABLE ${DbConstants.tableRunLogs} (
@@ -169,12 +166,16 @@ class DatabaseHelper {
         ${DbConstants.colDuration} INTEGER NOT NULL,
         ${DbConstants.colPace} TEXT NOT NULL,
         ${DbConstants.colHeartRate} INTEGER NOT NULL,
-        ${DbConstants.colDate} TEXT NOT NULL
+        ${DbConstants.colDate} TEXT NOT NULL,
+        ${DbConstants.colNotes} TEXT
       )
     ''');
     await db.execute('CREATE INDEX idx_run_date ON ${DbConstants.tableRunLogs} (${DbConstants.colDate})');
-     }
   }
+}
+
+
+  
 
   // ==========================================
   // TRANSACTIONS (财务模块) CRUD
@@ -256,6 +257,7 @@ class DatabaseHelper {
         DbConstants.colPace: log.pace,
         DbConstants.colHeartRate: log.avgHeartRate,
         DbConstants.colDate: log.date.toIso8601String(),
+        DbConstants.colNotes: log.notes,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
@@ -272,6 +274,7 @@ class DatabaseHelper {
       pace: m[DbConstants.colPace] as String,
       avgHeartRate: m[DbConstants.colHeartRate] as int,
       date: DateTime.parse(m[DbConstants.colDate] as String),
+      notes: m[DbConstants.colNotes] as String ?,
     )).toList();
   }
 
@@ -285,6 +288,7 @@ class DatabaseHelper {
         DbConstants.colPace: log.pace,
         DbConstants.colHeartRate: log.avgHeartRate,
         DbConstants.colDate: log.date.toIso8601String(),
+        DbConstants.colNotes: log.notes,
       },
       where: '${DbConstants.colId} = ?',
       whereArgs: [log.id],

@@ -76,7 +76,9 @@ class _RunningScreenState extends State<RunningScreen> {
     final durCtrl = TextEditingController(text: durationString);
     final hrCtrl = TextEditingController(
         text: editing != null ? editing.avgHeartRate.toString() : '');
-    final notesCtrl = TextEditingController();
+    final notesCtrl = TextEditingController(
+      text: editing?.notes ?? '',
+    );
     DateTime selectedDate = editing?.date ?? DateTime.now();
 
     showModalBottomSheet(
@@ -608,6 +610,28 @@ class _RunCard extends StatelessWidget {
               ],
             ),
           ),
+          if (runLog.notes != null && runLog.notes!.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              decoration: BoxDecoration(
+                color: kPink.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kPink.withOpacity(0.15)),
+              ),
+              child: Row(
+                children: [
+                  const Text('📝', style: TextStyle(fontSize: 18)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(runLog.notes!,
+                        style: const TextStyle(
+                            color: Color(0xFF8888BB), fontSize: 14)),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
