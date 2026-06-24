@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:logit/database/database_helper.dart';
 import 'package:logit/models/calorie_record.dart';
 import 'package:logit/theme/theme.dart';
+import 'package:logit/screens/snapcal_screen.dart'; 
 
 class CaloriesScreen extends StatefulWidget {
   const CaloriesScreen({super.key});
@@ -359,6 +360,30 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       ],
                     ),
                   ),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => const SnapCalScreen(),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: kCard,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: kBorder),
+                      ),
+                      child: const Text('📸Cal',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            )),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   GestureDetector(
                     onTap: _openHistorySheet,
                     child: Container(
