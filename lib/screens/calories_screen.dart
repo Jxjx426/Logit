@@ -84,11 +84,16 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       _valueFrom(_snackCtrl);
 
   List<CalorieRecord> get _currentCycleRecords {
-    final cycleStartIndex = (_records.length ~/ _cycleLength) * _cycleLength;
-    return _records.skip(cycleStartIndex).take(_cycleLength).toList();
+    if (_records.isEmpty) return [];
+  final cycleIndex = (_records.length - 1) ~/ _cycleLength;
+  final cycleStartIndex = cycleIndex * _cycleLength;
+  return _records.skip(cycleStartIndex).take(_cycleLength).toList();
   }
 
-  int get _currentCycle => (_records.length ~/ _cycleLength) + 1;
+  int get _currentCycle {
+  if (_records.isEmpty) return 1;
+  return ((_records.length - 1) ~/ _cycleLength) + 1;
+}
 
   int get _currentDay {
     final currentCycle = _currentCycleRecords;
