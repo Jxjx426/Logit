@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:logit/theme/theme.dart';
 
 class SnapCalScreen extends StatefulWidget {
@@ -27,6 +30,42 @@ class _SnapCalScreenState extends State<SnapCalScreen> {
         ),
       )
       ..loadRequest(Uri.parse(_snapCalUrl));
+
+    _setupFilePicker();
+  }
+
+  /// Wires up the native camera/gallery picker for <input type="file">
+  /// elements inside the WebView. Without this, tapping "Take Photo" or
+  /// "Choose from Gallery" inside an embedded WebView does nothing on
+  /// Android — this is a known webview_flutter limitation, not a SnapCal
+  /// bug. iOS's WKWebView handles file inputs natively, so no extra
+  /// wiring is needed there.
+  void _setupFilePicker() {
+    if (Platform.isAndroid) {
+      final androidController = _controller.platform as AndroidWebViewController;
+      androidController.setOnShowFileSelector(_androidFilePicker);
+    }
+  }
+
+  Future<List<String>> _androidFilePicker(FileSelectorParams params) async {
+    try {
+      final picker = ImagePicker();
+
+      // If the web page's input requested the camera directly
+      // (capture="environment"/"user"), open the camera.
+      final wantsCamera = params.acceptTypes.any((t) => t.contains('image'))
+          && params.mode == FileSelectorMode.open
+          && params.isCaptureEnabled;
+
+      final XFile? picked = wantsCamera
+          ? await picker.pickImage(source: ImageSource.camera)
+          : await picker.pickImage(source: ImageSource.gallery);
+
+      if (picked == null) return [];
+      return [Uri.file(picked.path).toString()];
+    } catch (_) {
+      return [];
+    }
   }
 
   @override
