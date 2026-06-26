@@ -13,17 +13,17 @@
 ## 🖼 Screenshots
 
 ### Finance Ledger
-![Finance](./assets/finance_screenshot1.png)
-![FinanceInput](./assets/finance_screenshot2.png)
+![Finance](./assets/finance_screenshot1.jpg)
+![FinanceInput](./assets/finance_screenshot2.jpg)
 
 ### Running Logs
-![Running](./assets/running_screenshot1.png)
-![RunningInput](./assets/running_screenshot2.png)
+![Running](./assets/running_screenshot1.jpg)
+![RunningInput](./assets/running_screenshot2.jpg)
 
 ### Calorie Tracker
-![Calories](./assets/calories_screenshot.png)
-![CaloriesInput](./assets/calories_screenshot2.png)
-![CaloriesHistory](./assets/calories_screenshot3.png)
+![Calories](./assets/calories_screenshot.jpg)
+![CaloriesInput](./assets/calories_screenshot2.jpg)
+![CaloriesHistory](./assets/calories_screenshot3.jpg)
 
 ---
 
