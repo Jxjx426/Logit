@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:logit/models/transaction.dart';
-import 'package:logit/database/database_helper.dart';
+import 'package:logit/storage/logit_store.dart';
 import 'package:logit/theme/theme.dart';
 
 class FinanceScreen extends StatefulWidget {
-  const FinanceScreen({super.key});
+  const FinanceScreen({super.key, this.importRevision = 0});
+
+  final int importRevision;
 
   @override
   State<FinanceScreen> createState() => _FinanceScreenState();
@@ -23,23 +25,28 @@ class _FinanceScreenState extends State<FinanceScreen> {
     _loadTransactions();
   }
 
+  @override
+  void didUpdateWidget(FinanceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.importRevision != widget.importRevision) _loadTransactions();
+  }
+
   Future<void> _loadTransactions() async {
     try {
-      final data = await DatabaseHelper.instance.getAllTransactions();
+      final data = await LogitStore.instance.getAllTransactions();
+      if (!mounted) return;
       setState(() {
         _transactions = data;
         _isLoading = false;
       });
     } catch (e) {
-      print('Error loading transactions: $e');
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading transactions: $e')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error loading transactions: $e')),
+      );
     }
   }
 
@@ -92,6 +99,28 @@ class _FinanceScreenState extends State<FinanceScreen> {
     }
   }
 
+  Future<void> _changeDay(
+    BuildContext sheet,
+    DateTime day,
+    Future<void> Function() change,
+  ) async {
+    try {
+      await change();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the transaction change.')),
+      );
+      return;
+    }
+    await _loadTransactions();
+    if (!mounted || !sheet.mounted || ModalRoute.of(sheet)?.isCurrent != true) {
+      return;
+    }
+    Navigator.pop(sheet);
+    _showDayDetail(day);
+  }
+
   void _showDayDetail(DateTime day) {
     setState(() => _selectedDay = day);
     showModalBottomSheet(
@@ -101,32 +130,25 @@ class _FinanceScreenState extends State<FinanceScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => _DayDetailSheet(
-        day: day,
-        transactions: _txForDay(day),
-        categoryIcon: _categoryIcon,
-        categoryColor: _categoryColor,
-        categoryLabel: _categoryLabel,
-        onAdd: (tx) async {
-          await DatabaseHelper.instance.insertTransaction(tx);
-          await _loadTransactions();
-          Navigator.pop(ctx);
-          _showDayDetail(day);
-        },
-        onEdit: (tx) async {
-          await DatabaseHelper.instance.updateTransaction(tx);
-          await _loadTransactions();
-          Navigator.pop(ctx);
-          _showDayDetail(day);
-        },
-        onDelete: (id) async {
-          await DatabaseHelper.instance.deleteTransaction(id);
-          await _loadTransactions();
-          Navigator.pop(ctx);
-          _showDayDetail(day);
-        },
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: _DayDetailSheet(
+          day: day,
+          transactions: _txForDay(day),
+          categoryIcon: _categoryIcon,
+          categoryColor: _categoryColor,
+          categoryLabel: _categoryLabel,
+          onAdd: (tx) =>
+              _changeDay(ctx, day, () => LogitStore.instance.insertTransaction(tx)),
+          onEdit: (tx) =>
+              _changeDay(ctx, day, () => LogitStore.instance.updateTransaction(tx)),
+          onDelete: (id) =>
+              _changeDay(ctx, day, () => LogitStore.instance.deleteTransaction(id)),
+        ),
       ),
-    ).then((_) => setState(() => _selectedDay = null));
+    ).then((_) {
+      if (mounted) setState(() => _selectedDay = null);
+    });
   }
 
   @override
@@ -421,9 +443,9 @@ class _DayDetailSheet extends StatefulWidget {
   final IconData Function(ExpenseCategory) categoryIcon;
   final Color Function(ExpenseCategory) categoryColor;
   final String Function(ExpenseCategory) categoryLabel;
-  final void Function(Transaction) onAdd;
-  final void Function(Transaction) onEdit;
-  final void Function(String) onDelete;
+  final Future<void> Function(Transaction) onAdd;
+  final Future<void> Function(Transaction) onEdit;
+  final Future<void> Function(String) onDelete;
  
   const _DayDetailSheet({
     required this.day,
@@ -445,12 +467,13 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
   final _amountCtrl = TextEditingController();
   ExpenseCategory _selectedCat = ExpenseCategory.FOOD;
   bool _showForm = false;
+  bool _isSaving = false;
   Transaction? _editingTx;
  
   double get _dayTotal =>
       widget.transactions.fold(0.0, (s, t) => s + t.amount);
  
-  void _startEdit(Transaction t) {
+  void _startEdit(Transaction t, ScrollController scrollController) {
     setState(() {
       _editingTx = t;
       _titleCtrl.text = t.title;
@@ -458,61 +481,61 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
       _selectedCat = t.category;
       _showForm = true;
     });
+    scrollController.animateTo(0,
+        duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
   }
  
-  void _resetForm() {
+  void _toggleForm() {
     setState(() {
       _editingTx = null;
       _titleCtrl.clear();
       _amountCtrl.clear();
       _selectedCat = ExpenseCategory.FOOD;
-      _showForm = false;
+      _showForm = !_showForm;
     });
   }
  
-  void _save() {
+  Future<void> _save() async {
     final title = _titleCtrl.text.trim();
     final amount = double.tryParse(_amountCtrl.text.trim());
-    if (title.isEmpty || amount == null) return;
- 
-    if (_editingTx != null) {
-      widget.onEdit(Transaction(
-        id: _editingTx!.id,
-        title: title,
-        category: _selectedCat,
-        amount: amount,
-        date: widget.day,
-      ));
-    } else {
-      widget.onAdd(Transaction(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        title: title,
-        category: _selectedCat,
-        amount: amount,
-        date: widget.day,
-      ));
+    if (_isSaving || title.isEmpty || amount == null || !amount.isFinite) return;
+    final previous = _editingTx;
+    final tx = Transaction(
+      id: previous?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      title: title,
+      category: _selectedCat,
+      amount: amount,
+      date: widget.day,
+    );
+    setState(() => _isSaving = true);
+    try {
+      await (previous == null ? widget.onAdd(tx) : widget.onEdit(tx));
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
  
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.6,
+      initialChildSize: _showForm ? 0.92 : 0.6,
       minChildSize: 0.4,
       maxChildSize: 0.92,
       expand: false,
-      builder: (context, scrollController) => Padding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Column(
-          children: [
+      builder: (context, scrollController) => CustomScrollView(
+        controller: scrollController,
+        slivers: [
+          SliverList.list(children: [
             /// 拖拽条
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 12),
-              width: 40, height: 4,
-              decoration: BoxDecoration(
+            Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 12),
+                width: 40, height: 4,
+                decoration: BoxDecoration(
                   color: kBorder,
-                  borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
             ),
  
             /// 日期 + 总额 + 按钮
@@ -521,54 +544,57 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        DateFormat('d MMMM yyyy, EEEE').format(widget.day),
-                        style: const TextStyle(
-                            color: Color(0xFF8888BB), fontSize: 13),
-                      ),
-                      const SizedBox(height: 4),
-                      ShaderMask(
-                        shaderCallback: (b) => const LinearGradient(
-                          colors: [kPurple, kCyan],
-                        ).createShader(b),
-                        child: Text(
-                          'RM ${_dayTotal.toStringAsFixed(2)}',
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DateFormat('d MMMM yyyy, EEEE').format(widget.day),
                           style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                              color: Color(0xFF8888BB), fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [kPurple, kCyan],
+                          ).createShader(bounds),
+                          child: Text(
+                            'RM ${_dayTotal.toStringAsFixed(2)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  GestureDetector(
-                    onTap: () {
-                      if (_showForm && _editingTx == null) {
-                        _resetForm();
-                      } else {
-                        _resetForm();
-                        setState(() => _showForm = true);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            kPurple.withOpacity(0.3),
-                            kCyan.withOpacity(0.15),
-                          ],
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: _showForm ? 'Close editor' : 'Add transaction',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _toggleForm,
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              kPurple.withOpacity(0.3),
+                              kCyan.withOpacity(0.15),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: kPurple.withOpacity(0.4)),
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: kPurple.withOpacity(0.4)),
-                      ),
-                      child: Icon(
-                        _showForm ? Icons.close_rounded : Icons.add_rounded,
-                        color: kPurple, size: 22,
+                        child: Icon(
+                          _showForm ? Icons.close_rounded : Icons.add_rounded,
+                          color: kPurple,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ),
@@ -665,7 +691,7 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: ElevatedButton(
-                                  onPressed: _save,
+                                  onPressed: _isSaving ? null : _save,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
@@ -690,109 +716,114 @@ class _DayDetailSheetState extends State<_DayDetailSheet> {
             ),
  
             Divider(color: kBorder, height: 1),
+          ]),
  
-            /// 交易列表
-            Expanded(
-              child: widget.transactions.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('🌙', style: TextStyle(fontSize: 48)),
-                          const SizedBox(height: 12),
-                          const Text('今天还没有花销记录',
-                              style: TextStyle(
-                                  color: Color(0xFF8888BB), fontSize: 14)),
-                          const SizedBox(height: 6),
-                          const Text('点击右上角 + 添加',
-                              style: TextStyle(
-                                  color: Color(0xFF5A5A8A), fontSize: 12)),
-                        ],
+          /// 交易列表
+          if (widget.transactions.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Text('🌙', style: TextStyle(fontSize: 48)),
+                    SizedBox(height: 12),
+                    Text('今天还没有花销记录',
+                        style: TextStyle(color: Color(0xFF8888BB), fontSize: 14)),
+                    SizedBox(height: 6),
+                    Text('点击右上角 + 添加',
+                        style: TextStyle(color: Color(0xFF5A5A8A), fontSize: 12)),
+                  ],
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              sliver: SliverList.builder(
+                itemCount: widget.transactions.length,
+                itemBuilder: (context, i) {
+                  final t = widget.transactions[i];
+                  final color = widget.categoryColor(t.category);
+                  return Dismissible(
+                    key: Key(t.id),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 20),
+                      decoration: BoxDecoration(
+                        color: kPink.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    )
-                  : ListView.builder(
-                      controller: scrollController,
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                      itemCount: widget.transactions.length,
-                      itemBuilder: (context, i) {
-                        final t = widget.transactions[i];
-                        final color = widget.categoryColor(t.category);
-                        return Dismissible(
-                          key: Key(t.id),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
+                      child:
+                          const Icon(Icons.delete_rounded, color: kPink),
+                    ),
+                    confirmDismiss: (_) async {
+                      await widget.onDelete(t.id);
+                      // A successful write opens a refreshed day sheet.
+                      return false;
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: kCard2,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: kBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: kPink.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(14),
+                              color: color.withOpacity(0.15),
+                              shape: BoxShape.circle,
                             ),
-                            child:
-                                const Icon(Icons.delete_rounded, color: kPink),
+                            child: Icon(
+                                widget.categoryIcon(t.category),
+                                color: color, size: 18),
                           ),
-                          onDismissed: (_) => widget.onDelete(t.id),
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: kCard2,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: kBorder),
-                            ),
-                            child: Row(
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: color.withOpacity(0.15),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                      widget.categoryIcon(t.category),
-                                      color: color, size: 18),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(t.title,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 14,
-                                              color: Colors.white)),
-                                      const SizedBox(height: 2),
-                                      Text(widget.categoryLabel(t.category),
-                                          style: const TextStyle(
-                                              color: Color(0xFF8888BB),
-                                              fontSize: 12)),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  '-RM ${t.amount.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                      color: kPink),
-                                ),
-                                const SizedBox(width: 10),
-                                GestureDetector(
-                                  onTap: () => _startEdit(t),
-                                  child: const Icon(Icons.edit_rounded,
-                                      color: Color(0xFF5A5A8A), size: 18),
-                                ),
+                                Text(t.title,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                        color: Colors.white)),
+                                const SizedBox(height: 2),
+                                Text(widget.categoryLabel(t.category),
+                                    style: const TextStyle(
+                                        color: Color(0xFF8888BB),
+                                        fontSize: 12)),
                               ],
                             ),
                           ),
-                        );
-                      },
+                          Text(
+                            '-RM ${t.amount.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: kPink),
+                          ),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            onTap: () => _startEdit(t, scrollController),
+                            child: const Icon(Icons.edit_rounded,
+                                color: Color(0xFF5A5A8A), size: 18),
+                          ),
+                        ],
+                      ),
                     ),
+                  );
+                },
+              ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

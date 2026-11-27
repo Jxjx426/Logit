@@ -27,6 +27,17 @@
 
 ---
 
+## iPhone Home Screen app
+
+The web build keeps the Finance calendar and Calories journal. It stores records in IndexedDB on the device. The optional SnapCal button opens its external website. The Android app continues to use SQLite.
+
+With Flutter and Python on PATH, run these commands from the project root on Windows.
+
+```powershell
+flutter pub get
+python tool/build_pwa.py --base-href /logit/ --no-pub
+```
+
 ## ✨ Key Features
 
 - **💰 Finance Ledger** — Minimalist cashflow journal with category icons (Food, Transport, Shopping, etc.) for fast manual entry.

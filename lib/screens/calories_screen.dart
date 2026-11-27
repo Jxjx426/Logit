@@ -1,11 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:logit/database/database_helper.dart';
+import 'package:logit/storage/logit_store.dart';
 import 'package:logit/models/calorie_record.dart';
 import 'package:logit/theme/theme.dart';
-import 'package:logit/screens/snapcal_screen.dart'; 
+import 'package:logit/screens/native_features.dart'
+    if (dart.library.js_interop) 'package:logit/screens/web_features.dart'
+    as platform;
 
 class CaloriesScreen extends StatefulWidget {
-  const CaloriesScreen({super.key});
+  const CaloriesScreen({super.key, this.importRevision = 0});
+
+  final int importRevision;
 
   @override
   State<CaloriesScreen> createState() => _CaloriesScreenState();
@@ -24,13 +29,22 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   List<CalorieRecord> _records = [];
   CalorieRecord? _todayRecord;
   DateTime? _lastLoadedDate;
+  bool _recordsLoaded = false;
+  bool _isSaving = false;
 
   DateTime get _today => DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    _lastLoadedDate = _today;
     _loadCalorieRecords();
+  }
+
+  @override
+  void didUpdateWidget(CaloriesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.importRevision != widget.importRevision) _loadCalorieRecords();
   }
 
   @override
@@ -47,24 +61,40 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<void> _loadCalorieRecords() async {
-    final data = await DatabaseHelper.instance.getAllCalorieRecords();
-    setState(() {
-      _records = data;
-      final todayMatch =
-          _records.where((r) => _datesEqual(r.date, _today)).toList();
-      _todayRecord = todayMatch.isNotEmpty ? todayMatch.first : null;
-      _syncTodayControllers();
-    });
+    try {
+      final data = await LogitStore.instance.getAllCalorieRecords();
+      if (!mounted) return;
+      setState(() {
+        _records = data;
+        final todayMatch =
+            _records.where((r) => _datesEqual(r.date, _today)).toList();
+        _todayRecord = todayMatch.isNotEmpty ? todayMatch.first : null;
+        _syncTodayControllers();
+        _recordsLoaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _recordsLoaded = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Could not load calorie records.'),
+        action: SnackBarAction(label: 'Retry', onPressed: _loadCalorieRecords),
+      ));
+    }
+  }
+
+  String _inputValue(double value, int digits) {
+    final rounded = value.toStringAsFixed(digits);
+    return kIsWeb && double.parse(rounded) != value ? value.toString() : rounded;
   }
 
   void _syncTodayControllers() {
     if (_todayRecord != null) {
-      _breakfastCtrl.text = _todayRecord!.breakfast.toStringAsFixed(0);
-      _lunchCtrl.text = _todayRecord!.lunch.toStringAsFixed(0);
-      _dinnerCtrl.text = _todayRecord!.dinner.toStringAsFixed(0);
-      _snackCtrl.text = _todayRecord!.snack.toStringAsFixed(0);
+      _breakfastCtrl.text = _inputValue(_todayRecord!.breakfast, 0);
+      _lunchCtrl.text = _inputValue(_todayRecord!.lunch, 0);
+      _dinnerCtrl.text = _inputValue(_todayRecord!.dinner, 0);
+      _snackCtrl.text = _inputValue(_todayRecord!.snack, 0);
       _weightCtrl.text = _todayRecord!.weight != null
-          ? _todayRecord!.weight!.toStringAsFixed(1)
+          ? _inputValue(_todayRecord!.weight!, 1)
           : '';
     } else {
       _breakfastCtrl.clear();
@@ -162,23 +192,56 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     });
   }
 
-  /// ✅ 修复：weight == null 也纳入删除条件判断
   Future<void> _saveTodayRecord() async {
+    if (!_recordsLoaded || _isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      await _persistTodayRecord();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the calorie record.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _persistTodayRecord() async {
+    final fields = [_breakfastCtrl, _lunchCtrl, _dinnerCtrl, _snackCtrl, _weightCtrl];
+    if (kIsWeb && fields.any((field) {
+      final text = field.text.trim();
+      return text.isNotEmpty && double.tryParse(text)?.isFinite != true;
+    })) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a number or leave the field empty.')),
+      );
+      return;
+    }
     final breakfast = _valueFrom(_breakfastCtrl);
     final lunch = _valueFrom(_lunchCtrl);
     final dinner = _valueFrom(_dinnerCtrl);
     final snack = _valueFrom(_snackCtrl);
     final weight = double.tryParse(_weightCtrl.text.trim());
-    final total = breakfast + lunch + dinner + snack;
+    final previous = _todayRecord;
+    var total = breakfast + lunch + dinner + snack;
+    if (kIsWeb && previous != null &&
+        previous.breakfast == breakfast && previous.lunch == lunch &&
+        previous.dinner == dinner && previous.snack == snack) {
+      if (previous.weight == weight) return;
+      total = previous.total;
+    }
 
     // 卡路里和体重都没填才删除
     if (breakfast == 0 &&
         lunch == 0 &&
         dinner == 0 &&
         snack == 0 &&
+        total == 0 &&
         weight == null) {
       if (_todayRecord != null) {
-        await DatabaseHelper.instance.deleteCalorieRecord(_todayRecord!.id);
+        await LogitStore.instance.deleteCalorieRecord(_todayRecord!.id);
+        if (!mounted) return;
         setState(() => _todayRecord = null);
       }
       await _loadCalorieRecords();
@@ -198,9 +261,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     );
 
     if (_todayRecord != null) {
-      await DatabaseHelper.instance.updateCalorieRecord(record);
+      await LogitStore.instance.updateCalorieRecord(record);
     } else {
-      await DatabaseHelper.instance.insertCalorieRecord(record);
+      await LogitStore.instance.insertCalorieRecord(record);
     }
 
     await _loadCalorieRecords();
@@ -360,27 +423,29 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => const SnapCalScreen(),
+                  Tooltip(
+                    message: kIsWeb
+                        ? 'Open SnapCal website in a new tab'
+                        : 'Open SnapCal',
+                    child: TextButton(
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      onPressed: () => platform.openSnapCal(context),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: kCard,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: kBorder),
                         ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: kCard,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: kBorder),
-                      ),
-                      child: const Text('📸Cal',
+                        child: const Text(
+                          kIsWeb ? '📸Cal ↗' : '📸Cal',
                           style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            )),
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -518,7 +583,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
-                        onPressed: _saveTodayRecord,
+                        onPressed: _recordsLoaded && !_isSaving ? _saveTodayRecord : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF6A1B9A),
                           shape: RoundedRectangleBorder(
@@ -686,7 +751,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: _saveTodayRecord,
+                          onPressed: _recordsLoaded && !_isSaving ? _saveTodayRecord : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF1A237E),
                             shape: RoundedRectangleBorder(
