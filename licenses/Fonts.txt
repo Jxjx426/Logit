@@ -1,0 +1,9 @@
+Roboto Regular — Copyright 2011 Google Inc. Licensed under Apache License 2.0.
+Noto Color Emoji — Copyright 2013 Google Inc. Licensed under SIL Open Font License 1.1.
+Both source font files are distributed in Flutter's engine/src/flutter/txt/third_party/fonts.
+
+Noto Sans SC Regular — Copyright Adobe. Licensed under SIL Open Font License 1.1.
+Upstream release: https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans/SubsetOTF/SC
+
+The original font files contain their copyright notices. The full license texts
+are distributed alongside this file in Apache-2.0.txt and OFL.txt.
