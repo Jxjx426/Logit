@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > 🏃‍♂️ **"Run an extra 5km today to earn that Matcha Latte; save a few bucks, and watch your cortisol drop naturally."**
->
+<img src = "app_icon.png" width =200 height = 200 center>
 > **Logit** is a modern self-discipline and lifestyle management mobile app for young adults dealing with everyday stress. It combines **expense tracking**, **running logs**, and **calorie/weight tracking** into one app, with witty cross-functional feedback to nudge users toward better financial habits, fitness, and lower stress.
 
 ---
