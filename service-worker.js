@@ -20,7 +20,7 @@ const assets = {
   "icons/Icon-512.png": "tt5+Q+fQhZAB9UXe12JDYThRJWZRswIznrwBgHWg7mg=",
   "icons/Icon-maskable-192.png": "Zjc9AKI3pcNQBnCDPRjWmeuVH/4nlZea7MKXbT6JO24=",
   "icons/Icon-maskable-512.png": "lxRxPmAW2WIWRm3FMSLmjlKRsw2Gi/KwKADOO28Sp+Q=",
-  "index.html": "SeH9e+8r05i+adnK1ZptrTfgmpAAgXWMfwStVrq24pc=",
+  "index.html": "OrDQbSAyMDFhzfFG9hKJr9AlnSutEW2kOJpK84VCZ5k=",
   "licenses/Apache-2.0.txt": "xx0jnfkXJvxRnG63LTGOxlggYnIysveWIZ6H3PNdCrQ=",
   "licenses/Fonts.txt": "OfsL5eIoqdL27i0WRd89cdlyV4a2T3LCOhnMmYQ7aAU=",
   "licenses/OFL.txt": "anP5VBwt50FYwOfPawpY73dPWngL8ZHy1+ycxT7+K/I=",
@@ -29,7 +29,7 @@ const assets = {
 };
 const scope = self.registration.scope;
 const prefix = 'logit-pwa:' + encodeURIComponent(scope) + ':';
-const cacheName = prefix + '7a216b063daa367bfde09ef9907ae72142c9ffa64fb3dd2f16e236d60bdabab7';
+const cacheName = prefix + 'd72d10080904a831d02fa570ab88235d2cd13b0a0a0510972ba9822c0b29cf57';
 const files = new Set(Object.keys(assets).map(path => new URL(path, scope).href));
 const home = new URL('index.html', scope).href;
 
