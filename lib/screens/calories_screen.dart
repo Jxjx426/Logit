@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:logit/storage/logit_store.dart';
+import 'package:logit/models/calorie_cycle.dart';
 import 'package:logit/models/calorie_record.dart';
 import 'package:logit/theme/theme.dart';
 import 'package:logit/screens/native_features.dart'
@@ -8,9 +9,10 @@ import 'package:logit/screens/native_features.dart'
     as platform;
 
 class CaloriesScreen extends StatefulWidget {
-  const CaloriesScreen({super.key, this.importRevision = 0});
+  const CaloriesScreen({super.key, this.importRevision = 0, this.store});
 
   final int importRevision;
+  final LogitStore? store;
 
   @override
   State<CaloriesScreen> createState() => _CaloriesScreenState();
@@ -23,16 +25,21 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   final _snackCtrl = TextEditingController();
   final _weightCtrl = TextEditingController();
 
-  final int _cycleLength = 10;
+  static const int _cycleLength = CalorieCycle.length;
   final int _targetDay = 10;
 
   List<CalorieRecord> _records = [];
+  List<CalorieCycle> _cycles = [];
+  int _todayIndex = 0;
   CalorieRecord? _todayRecord;
   DateTime? _lastLoadedDate;
+  DateTime? _recordDay;
+  int _loadSequence = 0;
   bool _recordsLoaded = false;
   bool _isSaving = false;
 
   DateTime get _today => DateTime.now();
+  LogitStore get _store => widget.store ?? LogitStore.instance;
 
   @override
   void initState() {
@@ -60,20 +67,47 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   bool _datesEqual(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  Future<void> _loadCalorieRecords() async {
+  Future<void> _loadCalorieRecords({
+    bool preserveMealDraft = false,
+    bool preserveWeightDraft = false,
+    String? insertedId,
+  }) async {
+    final sequence = ++_loadSequence;
     try {
-      final data = await LogitStore.instance.getAllCalorieRecords();
-      if (!mounted) return;
+      final data = await _store.getAllCalorieRecords();
+      if (!mounted || sequence != _loadSequence) return;
       setState(() {
+        final today = _today;
+        final index = data.indexWhere((r) => _datesEqual(r.date, today));
+        final selected = index < 0 ? null : data[index];
+        final previous = _todayRecord;
+        final sameTarget = _recordDay != null && _datesEqual(_recordDay!, today) &&
+            (selected?.id == previous?.id ||
+                (previous == null && insertedId != null && selected?.id == insertedId));
+        final wasDayOne = _currentDay == 1;
         _records = data;
-        final todayMatch =
-            _records.where((r) => _datesEqual(r.date, _today)).toList();
-        _todayRecord = todayMatch.isNotEmpty ? todayMatch.first : null;
-        _syncTodayControllers();
+        _todayRecord = selected;
+        _recordDay = today;
+        _lastLoadedDate = today;
+        if (kIsWeb) {
+          _cycles = CalorieCycle.fromOrderedRecords(data);
+          // An unsaved day normally appends. Imported future days can follow it.
+          final sortDate = today.toIso8601String();
+          final later = index < 0 ? data.indexWhere((record) {
+            final stored = record.storedDate ?? record.date.toIso8601String();
+            return stored.compareTo(sortDate) > 0;
+          }) : -1;
+          _todayIndex = index >= 0 ? index : (later >= 0 ? later : data.length);
+        }
+        _syncTodayControllers(
+          preserveMealDraft: preserveMealDraft && sameTarget,
+          preserveWeightDraft: preserveWeightDraft && sameTarget && wasDayOne &&
+              _currentDay == 1 && previous?.weight == selected?.weight,
+        );
         _recordsLoaded = true;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || sequence != _loadSequence) return;
       setState(() => _recordsLoaded = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('Could not load calorie records.'),
@@ -87,21 +121,22 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     return kIsWeb && double.parse(rounded) != value ? value.toString() : rounded;
   }
 
-  void _syncTodayControllers() {
-    if (_todayRecord != null) {
-      _breakfastCtrl.text = _inputValue(_todayRecord!.breakfast, 0);
-      _lunchCtrl.text = _inputValue(_todayRecord!.lunch, 0);
-      _dinnerCtrl.text = _inputValue(_todayRecord!.dinner, 0);
-      _snackCtrl.text = _inputValue(_todayRecord!.snack, 0);
-      _weightCtrl.text = _todayRecord!.weight != null
-          ? _inputValue(_todayRecord!.weight!, 1)
-          : '';
-    } else {
-      _breakfastCtrl.clear();
-      _lunchCtrl.clear();
-      _dinnerCtrl.clear();
-      _snackCtrl.clear();
+  void _syncTodayControllers({
+    required bool preserveMealDraft,
+    required bool preserveWeightDraft,
+  }) {
+    final record = _todayRecord;
+    if (!preserveMealDraft) {
+      _breakfastCtrl.text = record == null ? '' : _inputValue(record.breakfast, 0);
+      _lunchCtrl.text = record == null ? '' : _inputValue(record.lunch, 0);
+      _dinnerCtrl.text = record == null ? '' : _inputValue(record.dinner, 0);
+      _snackCtrl.text = record == null ? '' : _inputValue(record.snack, 0);
+    }
+    if (kIsWeb && _currentDay != 1) {
       _weightCtrl.clear();
+    } else if (!preserveWeightDraft) {
+      final weight = record?.weight;
+      _weightCtrl.text = weight == null ? '' : _inputValue(weight, 1);
     }
   }
 
@@ -114,19 +149,27 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       _valueFrom(_dinnerCtrl) +
       _valueFrom(_snackCtrl);
 
+  CalorieCycle? get _webCycle {
+    final index = _todayIndex ~/ _cycleLength;
+    return index < _cycles.length ? _cycles[index] : null;
+  }
+
   List<CalorieRecord> get _currentCycleRecords {
+    if (kIsWeb) return _webCycle?.records ?? [];
     if (_records.isEmpty) return [];
-  final cycleIndex = (_records.length - 1) ~/ _cycleLength;
-  final cycleStartIndex = cycleIndex * _cycleLength;
-  return _records.skip(cycleStartIndex).take(_cycleLength).toList();
+    final cycleIndex = (_records.length - 1) ~/ _cycleLength;
+    final cycleStartIndex = cycleIndex * _cycleLength;
+    return _records.skip(cycleStartIndex).take(_cycleLength).toList();
   }
 
   int get _currentCycle {
-  if (_records.isEmpty) return 1;
-  return ((_records.length - 1) ~/ _cycleLength) + 1;
-}
+    if (kIsWeb) return _todayIndex ~/ _cycleLength + 1;
+    if (_records.isEmpty) return 1;
+    return ((_records.length - 1) ~/ _cycleLength) + 1;
+  }
 
   int get _currentDay {
+    if (kIsWeb) return _todayIndex % _cycleLength + 1;
     final currentCycle = _currentCycleRecords;
     if (currentCycle.isEmpty) return 1;
     if (_todayRecord != null) {
@@ -147,16 +190,19 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   bool get _hasCalorieHistory => _records.isNotEmpty;
 
   String get _startWeightLabel {
+    if (kIsWeb) return _weightLabel(_webCycle?.startWeight, '--');
     final w = _currentCycleRecords.where((r) => r.weight != null).toList();
     return w.isEmpty ? '--' : '${w.first.weight!.toStringAsFixed(1)} kg';
   }
 
   String get _currentWeightLabel {
+    if (kIsWeb) return _weightLabel(_webCycle?.endWeight, 'Pending');
     final w = _records.where((r) => r.weight != null).toList();
     return w.isEmpty ? '--' : '${w.last.weight!.toStringAsFixed(1)} kg';
   }
 
   String get _weightDifferenceLabel {
+    if (kIsWeb) return _changeLabel(_webCycle?.weightChange);
     final weights =
         _records.where((r) => r.weight != null).map((r) => r.weight!).toList();
     if (weights.length < 2) return '--';
@@ -166,6 +212,20 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   }
 
   List<_CycleSummary> get _historyItems {
+    if (kIsWeb) {
+      return [
+        for (final cycle in _cycles)
+          _CycleSummary(
+            title: 'Cycle #${cycle.number}',
+            startWeight: _weightLabel(cycle.startWeight, '--'),
+            endWeight: _weightLabel(cycle.endWeight, 'Pending'),
+            weightChange: _changeLabel(cycle.weightChange),
+            averageIntake: '${(cycle.records.fold(0.0, (s, r) => s + r.total) / cycle.records.length).round()} kcal',
+            inProgress: !cycle.isComplete,
+            firstRecord: cycle.firstRecord,
+          ),
+      ];
+    }
     final cycleCount = (_records.length + _cycleLength - 1) ~/ _cycleLength;
     return List.generate(cycleCount, (index) {
       final chunk =
@@ -194,10 +254,15 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
 
   Future<void> _saveTodayRecord() async {
     if (!_recordsLoaded || _isSaving) return;
+    if (kIsWeb && !_datesEqual(_recordDay!, _today)) {
+      await _loadCalorieRecords();
+      return;
+    }
     setState(() => _isSaving = true);
     try {
       await _persistTodayRecord();
     } catch (_) {
+      if (kIsWeb) await _loadCalorieRecords(preserveMealDraft: true, preserveWeightDraft: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not save the calorie record.')),
@@ -208,7 +273,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
   }
 
   Future<void> _persistTodayRecord() async {
-    final fields = [_breakfastCtrl, _lunchCtrl, _dinnerCtrl, _snackCtrl, _weightCtrl];
+    final fields = [_breakfastCtrl, _lunchCtrl, _dinnerCtrl, _snackCtrl];
     if (kIsWeb && fields.any((field) {
       final text = field.text.trim();
       return text.isNotEmpty && double.tryParse(text)?.isFinite != true;
@@ -222,14 +287,13 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     final lunch = _valueFrom(_lunchCtrl);
     final dinner = _valueFrom(_dinnerCtrl);
     final snack = _valueFrom(_snackCtrl);
-    final weight = double.tryParse(_weightCtrl.text.trim());
     final previous = _todayRecord;
-    var total = breakfast + lunch + dinner + snack;
+    final weight = kIsWeb ? previous?.weight : double.tryParse(_weightCtrl.text.trim());
+    final total = breakfast + lunch + dinner + snack;
     if (kIsWeb && previous != null &&
         previous.breakfast == breakfast && previous.lunch == lunch &&
         previous.dinner == dinner && previous.snack == snack) {
-      if (previous.weight == weight) return;
-      total = previous.total;
+      return;
     }
 
     // 卡路里和体重都没填才删除
@@ -239,19 +303,20 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
         snack == 0 &&
         total == 0 &&
         weight == null) {
-      if (_todayRecord != null) {
-        await LogitStore.instance.deleteCalorieRecord(_todayRecord!.id);
+      if (previous == null) return;
+      if (!kIsWeb) {
+        await _store.deleteCalorieRecord(previous.id);
         if (!mounted) return;
         setState(() => _todayRecord = null);
+        await _loadCalorieRecords();
+        return;
       }
-      await _loadCalorieRecords();
-      return;
     }
 
     final record = CalorieRecord(
       id: _todayRecord?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
-      date: _today,
+      date: kIsWeb && previous != null ? previous.date : _today,
       breakfast: breakfast,
       lunch: lunch,
       dinner: dinner,
@@ -260,13 +325,20 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       weight: weight,
     );
 
-    if (_todayRecord != null) {
-      await LogitStore.instance.updateCalorieRecord(record);
+    if (previous != null) {
+      if (kIsWeb) {
+        await _store.updateCalorieIntake(record);
+      } else {
+        await _store.updateCalorieRecord(record);
+      }
     } else {
-      await LogitStore.instance.insertCalorieRecord(record);
+      await _store.insertCalorieRecord(record);
     }
 
-    await _loadCalorieRecords();
+    await _loadCalorieRecords(
+      preserveWeightDraft: kIsWeb,
+      insertedId: previous == null ? record.id : null,
+    );
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -279,6 +351,71 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     }
   }
 
+  Future<void> _saveTodayWeight() async {
+    if (!_recordsLoaded || _isSaving || _currentDay != 1) return;
+    final today = _today;
+    if (!_datesEqual(_recordDay!, today)) {
+      await _loadCalorieRecords();
+      return;
+    }
+    final weight = double.tryParse(_weightCtrl.text.trim());
+    if (weight == null || !weight.isFinite || weight <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a weight greater than zero.')),
+      );
+      return;
+    }
+    final first = _todayRecord;
+    final newId = first == null ? today.millisecondsSinceEpoch.toString() : null;
+    setState(() => _isSaving = true);
+    try {
+      if (first == null) {
+        await _store.insertCycleStartWeight(CalorieRecord(
+          id: newId!,
+          date: today,
+          breakfast: 0, lunch: 0, dinner: 0, snack: 0, total: 0,
+          weight: weight,
+        ));
+      } else {
+        await _store.updateCycleStartWeight(first.id, weight, expectedWeight: first.weight);
+      }
+      await _loadCalorieRecords(preserveMealDraft: true, insertedId: newId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Day 1 weight saved.')),
+        );
+      }
+    } catch (_) {
+      await _loadCalorieRecords(preserveMealDraft: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save. Review the current Day 1 record and try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _editHistoryWeight(BuildContext sheet, _CycleSummary cycle) async {
+    final first = cycle.firstRecord!;
+    final changed = await showDialog<bool>(
+      context: sheet,
+      builder: (_) => _DayOneWeightDialog(
+        cycleTitle: cycle.title,
+        firstRecord: first,
+        onSave: (weight) => _store.updateCycleStartWeight(
+          first.id, weight, expectedWeight: first.weight,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadCalorieRecords(
+      preserveMealDraft: true,
+      preserveWeightDraft: changed != true || first.id != _todayRecord?.id,
+    );
+  }
+
   void _openHistorySheet() {
     showModalBottomSheet(
       context: context,
@@ -287,7 +424,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (context) => Padding(
+      builder: (context) => StatefulBuilder(builder: (sheet, refreshSheet) {
+        final items = _historyItems;
+        return Padding(
         padding:
             const EdgeInsets.only(top: 12, left: 20, right: 20, bottom: 28),
         child: Column(
@@ -314,15 +453,26 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: _historyItems.length,
+                itemCount: items.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 14),
-                itemBuilder: (context, index) =>
-                    _HistoryCard(item: _historyItems[index]),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final id = item.firstRecord?.id;
+                  return _HistoryCard(
+                    key: id == null ? null : ValueKey('cycle-summary-$id'),
+                    item: item,
+                    onEditWeight: id == null ? null : () async {
+                      await _editHistoryWeight(sheet, item);
+                      if (sheet.mounted) refreshSheet(() {});
+                    },
+                  );
+                },
               ),
             ),
           ],
         ),
-      ),
+        );
+      }),
     );
   }
 
@@ -357,6 +507,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: controller,
+          enabled: !kIsWeb || _recordsLoaded,
           keyboardType:
               const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -383,13 +534,15 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
     if (_lastLoadedDate == null ||
         !_datesEqual(_lastLoadedDate!, _today)) {
       _lastLoadedDate = _today;
+      if (kIsWeb) _recordsLoaded = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _loadCalorieRecords();
       });
     }
 
-    final canTrackWeight =
-        _currentDay == 1 || _currentDay == _targetDay;
+    final canTrackWeight = kIsWeb
+        ? _recordsLoaded && _currentDay == 1
+        : _currentDay == 1 || _currentDay == _targetDay;
 
     return Scaffold(
       backgroundColor: kBg,
@@ -449,7 +602,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  GestureDetector(
+                  Tooltip(
+                    message: 'Cycle History',
+                    child: GestureDetector(
                     onTap: _openHistorySheet,
                     child: Container(
                       padding: const EdgeInsets.all(12),
@@ -460,6 +615,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       ),
                       child: const Text('📜',
                           style: TextStyle(fontSize: 22)),
+                    ),
                     ),
                   ),
                 ],
@@ -553,14 +709,18 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
 
                     /// 总计显示
                     Container(
+                      width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 18),
                       decoration: BoxDecoration(
                         color: const Color(0xFF12132A),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           const Text('Total',
                               style: TextStyle(
@@ -707,14 +867,14 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         const SizedBox(width: 14),
                         Expanded(
                             child: _buildWeightRow(
-                                'Current Weight', _currentWeightLabel)),
+                                kIsWeb ? 'End Weight' : 'Current Weight', _currentWeightLabel)),
                       ],
                     ),
                     const SizedBox(height: 18),
 
                     /// ✅ 体重输入区（Day 1 或 Day 10 才显示输入框）
                     if (canTrackWeight) ...[
-                      const Text('Today\'s Weight',
+                      const Text(kIsWeb ? 'Day 1 weight' : 'Today\'s Weight',
                           style: TextStyle(
                             color: Color(0xFF8A8ACC),
                             fontSize: 12,
@@ -751,7 +911,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: _recordsLoaded && !_isSaving ? _saveTodayRecord : null,
+                          onPressed: _recordsLoaded && !_isSaving
+                              ? (kIsWeb ? _saveTodayWeight : _saveTodayRecord)
+                              : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF1A237E),
                             shape: RoundedRectangleBorder(
@@ -785,7 +947,9 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
-                          'Weight tracking is available on Days 1 & $_targetDay',
+                          kIsWeb
+                              ? 'Weight is recorded on Day 1 of each cycle.'
+                              : 'Weight tracking is available on Days 1 & $_targetDay',
                           style: const TextStyle(
                             color: Color(0xFF8A8ACC),
                             fontSize: 13,
@@ -796,6 +960,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                       const SizedBox(height: 16),
                     ],
 
+                    if (!kIsWeb) ...[
                     Text('Target Day',
                         style: const TextStyle(
                           color: Color(0xFF8A8ACC),
@@ -809,9 +974,11 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                           fontWeight: FontWeight.bold,
                         )),
                     const SizedBox(height: 20),
+                    ],
 
                     /// 差值卡
                     Container(
+                      width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
@@ -824,13 +991,16 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                         ),
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 12,
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Difference',
+                              const Text(kIsWeb ? 'Weight Change' : 'Difference',
                                   style: TextStyle(
                                     color: Color(0xFF8A8ACC),
                                     fontSize: 12,
@@ -868,7 +1038,7 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
                                       )),
                                   const SizedBox(width: 6),
                                   const Icon(
-                                      Icons.arrow_downward_rounded,
+                                      kIsWeb ? Icons.arrow_forward_rounded : Icons.arrow_downward_rounded,
                                       color: kCyan,
                                       size: 18),
                                   const SizedBox(width: 6),
@@ -918,10 +1088,13 @@ class _CaloriesScreenState extends State<CaloriesScreen> {
 
 class _HistoryCard extends StatelessWidget {
   final _CycleSummary item;
-  const _HistoryCard({required this.item});
+  final VoidCallback? onEditWeight;
+  const _HistoryCard({super.key, required this.item, this.onEditWeight});
 
   @override
   Widget build(BuildContext context) {
+    final editLabel = item.firstRecord?.weight == null
+        ? 'Add Day 1 weight' : 'Edit Day 1 weight';
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -958,7 +1131,32 @@ class _HistoryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          if (!item.inProgress) ...[
+          if (item.firstRecord != null) ...[
+            for (final entry in [
+              ('Start Weight', item.startWeight),
+              ('End Weight', item.endWeight),
+              ('Weight Change', item.weightChange!),
+              ('Average Intake', item.averageIntake),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(entry.$1, style: const TextStyle(color: Color(0xFF8A8ACC)))),
+                    Text(entry.$2),
+                  ],
+                ),
+              ),
+            Tooltip(
+              message: '${item.title}: $editLabel',
+              child: TextButton.icon(
+                key: ValueKey('cycle-weight-${item.firstRecord!.id}'),
+                onPressed: onEditWeight,
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: Text(editLabel),
+              ),
+            ),
+          ] else if (!item.inProgress) ...[
             Text('${item.startWeight} → ${item.endWeight}',
                 style: const TextStyle(color: Colors.white, fontSize: 14)),
             const SizedBox(height: 10),
@@ -982,6 +1180,8 @@ class _CycleSummary {
   final String endWeight;
   final String averageIntake;
   final bool inProgress;
+  final CalorieRecord? firstRecord;
+  final String? weightChange;
 
   const _CycleSummary({
     required this.title,
@@ -989,5 +1189,90 @@ class _CycleSummary {
     required this.endWeight,
     required this.averageIntake,
     this.inProgress = false,
+    this.firstRecord,
+    this.weightChange,
   });
+}
+
+String _weightLabel(double? value, String missing) =>
+    value == null ? missing : '${value.toStringAsFixed(1)} kg';
+
+String _changeLabel(double? value) => value == null
+    ? 'Pending'
+    : '${value < 0 ? '-' : '+'}${value.abs().toStringAsFixed(1)} kg';
+
+class _DayOneWeightDialog extends StatefulWidget {
+  const _DayOneWeightDialog({
+    required this.cycleTitle,
+    required this.firstRecord,
+    required this.onSave,
+  });
+
+  final String cycleTitle;
+  final CalorieRecord firstRecord;
+  final Future<void> Function(double) onSave;
+
+  @override
+  State<_DayOneWeightDialog> createState() => _DayOneWeightDialogState();
+}
+
+class _DayOneWeightDialogState extends State<_DayOneWeightDialog> {
+  late final _input = TextEditingController(text: widget.firstRecord.weight?.toString() ?? '');
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final weight = double.tryParse(_input.text.trim());
+    if (weight == null || !weight.isFinite || weight <= 0) {
+      setState(() => _error = 'Enter a weight greater than zero.');
+      return;
+    }
+    setState(() { _saving = true; _error = null; });
+    try {
+      await widget.onSave(weight);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Could not save. Close the editor and check the current Day 1 record.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(widget.cycleTitle),
+        content: TextField(
+          controller: _input,
+          enabled: !_saving,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Day 1 weight (kg)',
+            errorText: _error,
+            errorMaxLines: 3,
+          ),
+          onSubmitted: (_) => _save(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+        ],
+      ),
+    );
+  }
 }

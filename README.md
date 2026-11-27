@@ -132,8 +132,8 @@ flutter run
 
 ### Calorie Tracker & Weight Monitor
 1. Go to the **Calorie** tab
-2. Fill in calories for each meal and today's weight
-3. Tap **Save** to record today's entry
+2. Fill in calories for each meal and tap **Save today's intake**
+3. In the PWA, use **Save Weight** on Day 1 or edit that cycle’s Day 1 weight in **Cycle History**
 4. Track progress via the cycle dot indicator
 5. Tap the history icon for a breakdown of past 10-day cycles
 6. Tap 📸 to open **SnapCal** and analyze a meal photo with AI — results aren't auto-filled into the tracker, just shown for reference

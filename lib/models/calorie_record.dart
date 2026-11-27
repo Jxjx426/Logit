@@ -1,6 +1,8 @@
 class CalorieRecord {
   final String id;
   final DateTime date;
+  /// Original journal sort key, which may include an explicit UTC offset.
+  final String? storedDate;
   final double breakfast;
   final double lunch;
   final double dinner;
@@ -11,6 +13,7 @@ class CalorieRecord {
   CalorieRecord({
     required this.id,
     required this.date,
+    this.storedDate,
     required this.breakfast,
     required this.lunch,
     required this.dinner,

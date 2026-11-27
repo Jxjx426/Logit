@@ -2,7 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
+const { DatabaseSync, backup } = require('node:sqlite');
 const { chromium, webkit, devices } = require(process.env.LOGIT_QA_PLAYWRIGHT || 'playwright');
 
 const root = path.resolve(__dirname, '../build/pwa');
@@ -31,11 +33,46 @@ function fixture() {
       date: '2024-02-29T12:30:00.123456+08:00'});
   }
   for (let i = 0; i < 158; i++) {
-    tables.calorie_records.push({id: 'c-' + i, date: '2024-02-29T00:00:00.000',
+    tables.calorie_records.push({id: 'c-' + i, date: '2024-02-29T00:00:00.' + String(i).padStart(3, '0'),
       breakfast: i, lunch: 10.375, dinner: 20.0, snack: 0, total: i + 35.125,
-      weight: i % 2 ? 70.125 : null});
+      weight: i === 0 ? 82.5 : i === 9 ? 99.9876 : i % 2 ? 70.125 : null});
   }
   return {format: 'logit-pwa-import', formatVersion: 1, sourceDatabaseVersion: 3, tables};
+}
+
+// Exercise SQLite backup -> v1 JSON -> browser restore with disposable data.
+async function restoredFixture() {
+  const data = fixture();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'logit-synthetic-'));
+  const file = path.join(dir, 'fixture.sqlite');
+  const source = new DatabaseSync(':memory:');
+  let copy;
+  try {
+    source.exec(`
+      PRAGMA user_version = 3;
+      CREATE TABLE transactions (id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, amount REAL NOT NULL, date TEXT NOT NULL);
+      CREATE TABLE calorie_records (id TEXT PRIMARY KEY, date TEXT NOT NULL, breakfast REAL NOT NULL, lunch REAL NOT NULL, dinner REAL NOT NULL, snack REAL NOT NULL, total REAL NOT NULL, weight REAL);
+    `);
+    for (const [table, rows] of Object.entries(data.tables)) {
+      const cols = Object.keys(rows[0]);
+      const insert = source.prepare('INSERT INTO ' + table + ' (' + cols.join(',') + ') VALUES (' + cols.map(() => '?').join(',') + ')');
+      for (const row of rows) insert.run(...cols.map(key => row[key]));
+    }
+    await backup(source, file);
+    copy = new DatabaseSync(file, {readOnly: true});
+    assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    const tables = {};
+    for (const table of Object.keys(data.tables)) {
+      tables[table] = copy.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all().map(row => ({...row}));
+    }
+    assert.deepEqual(tables, data.tables);
+    return {...data, tables};
+  } finally {
+    copy?.close();
+    source.close();
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    fs.rmdirSync(dir);
+  }
 }
 
 async function readStored(page) {
@@ -89,7 +126,15 @@ async function accept(page) {
   await page.getByRole('button', {name: 'Import', exact: true}).click();
 }
 
-async function run(engine, url) {
+async function enterNumber(page, value) {
+  await page.getByRole('textbox').first().click();
+  const editor = page.locator('input:focus, textarea:focus');
+  await editor.waitFor();
+  await editor.fill(value);
+  assert.equal(await editor.inputValue(), value);
+}
+
+async function run(engine, url, data) {
   const browser = engine === 'webkit'
     ? await webkit.launch()
     : await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader']});
@@ -107,7 +152,6 @@ async function run(engine, url) {
     await page.goto(url);
     await enableControls(page);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-    const data = fixture();
     await choose(page, data);
     await page.getByRole('button', {name:'Cancel', exact:true}).click();
     await compare(page, {transactions: [], calorie_records: []});
@@ -148,8 +192,8 @@ async function run(engine, url) {
     if (process.env.LOGIT_QA_SCREENSHOTS) {
       await page.screenshot({path: path.join(screenshots, engine + '-calories.png')});
     }
-    await page.getByRole('textbox').first().click();
-    await page.keyboard.type('12.375');
+    await page.getByRole('button', {name: "Save today's intake", disabled: false}).waitFor();
+    await enterNumber(page, '12.375');
     await page.getByRole('button', {name: "Save today's intake"}).click();
     await page.getByText(/Saved!/).first().waitFor();
     const updated = await readStored(page);
@@ -157,9 +201,29 @@ async function run(engine, url) {
     assert.equal(added.length, 1);
     assert.equal(added[0].breakfast, 12.375);
     assert.equal(added[0].total, 12.375);
-    await compare(page, {...data.tables, calorie_records: [...data.tables.calorie_records, added[0]]});
+    const expected = structuredClone(data.tables);
+    expected.calorie_records.push(added[0]);
+    await compare(page, expected);
+
+    // Edit the second cycle's missing Day 1 through History, while offline.
+    await page.getByRole('button', {name: /Cycle History/}).click();
+    const cycleGroup = number => page.getByRole('group', {name: new RegExp('^Cycle #' + number + ':')});
+    await cycleGroup(2).getByRole('button', {name: 'Add Day 1 weight'}).click();
+    await enterNumber(page, '77.375');
+    await page.getByRole('button', {name: 'Save', exact: true}).click();
+    await page.getByRole('group', {name: /^Cycle #1:.*Weight Change -5\.1 kg/}).waitFor();
+    if (process.env.LOGIT_QA_SCREENSHOTS) {
+      await page.screenshot({path: path.join(screenshots, engine + '-cycle-history.png')});
+    }
+    expected.calorie_records[10].weight = 77.375;
+    await compare(page, expected);
+    await page.close();
+    page = await context.newPage();
+    await page.goto(url);
+    await enableControls(page);
+    await compare(page, expected);
     assert.deepEqual([...external], []);
-    console.log(engine + ': import, cancel, repeat, conflict rollback, invalid file, 305 full rows, offline cold start and offline edit passed');
+    console.log(engine + ': SQLite backup/v1 restore, 305 full rows, import rollback, offline cold starts, meal save and historical Day 1 correction passed');
   } catch (error) {
     if (page && !page.isClosed()) {
       console.error(engine, (await page.locator('body').ariaSnapshot()).slice(-2500));
@@ -175,8 +239,9 @@ async function run(engine, url) {
     'Build with --base-href /logit/ before running this smoke test.');
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
+    const data = await restoredFixture();
     for (const engine of (process.env.LOGIT_QA_ENGINES || 'chrome,webkit').split(',')) {
-      await run(engine, 'http://127.0.0.1:' + server.address().port + prefix);
+      await run(engine, 'http://127.0.0.1:' + server.address().port + prefix, data);
     }
   } finally { server.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

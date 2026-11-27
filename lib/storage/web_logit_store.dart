@@ -58,12 +58,12 @@ class WebLogitStore {
 
   Future<List<CalorieRecord>> getAllCalorieRecords() async {
     final rows = await _store.getAllCalorieRecords();
-    rows.sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
     return rows
         .map(
           (row) => CalorieRecord(
             id: row['id'] as String,
             date: DateTime.parse(row['date'] as String),
+            storedDate: row['date'] as String,
             breakfast: (row['breakfast'] as num).toDouble(),
             lunch: (row['lunch'] as num).toDouble(),
             dinner: (row['dinner'] as num).toDouble(),
@@ -87,9 +87,27 @@ class WebLogitStore {
   };
 
   Future<void> insertCalorieRecord(CalorieRecord record) =>
-      _store.insertCalorieRecord(_calorieRow(record));
+      _store.insertDailyCalorieRecord(_calorieRow(record));
+  Future<void> updateCycleStartWeight(
+    String recordId,
+    double weight, {
+    required double? expectedWeight,
+  }) => _store.updateCycleStartWeight(
+    recordId,
+    weight,
+    expectedWeight: expectedWeight,
+  );
+  Future<void> insertCycleStartWeight(CalorieRecord newRecord) async {
+    if (newRecord.weight == null) {
+      throw ArgumentError('A starting weight is required.');
+    }
+    await insertCalorieRecord(newRecord);
+  }
+
+  Future<void> updateCalorieIntake(CalorieRecord record) =>
+      _store.updateCalorieIntake(_calorieRow(record));
   Future<void> updateCalorieRecord(CalorieRecord record) =>
-      _store.updateCalorieRecord(_calorieRow(record), onEdit: _keepSameDay);
+      updateCalorieIntake(record);
   Future<void> deleteCalorieRecord(String id) => _store.deleteCalorieRecord(id);
 
   // The day editors send midnight or "now" on every save, even when the
